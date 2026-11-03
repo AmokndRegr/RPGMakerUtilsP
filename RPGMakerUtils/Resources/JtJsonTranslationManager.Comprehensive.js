@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.17.10.14 SomeRanDev(SRD) plugins primary support
+ * @patch ver 0.18.05.1 krmbn0576/くらむぼん plugins primary support
+ *        ver 0.17.10.14 SomeRanDev(SRD) plugins primary support
  *        ver 0.16.10.2 kido plugins support
  *        ver 0.15.10.24 newrpg(NRP) plugins primary support
  *        ver 0.14.10.3 Estriole(EST) plugins primary support
@@ -23,6 +24,8 @@
  *          2. WishListForFusionItem n NotifyWishList from DarkPlasma may need rework after Torigoya patch.
  *          3. Window_Command.prototype.addCommand trans disabled, old patches review needed.
  *          4. SimpleMsgSideViewMZ related override
+ * @known compatible plugins
+ *  しおいぬ/co_inu(PD)
  *
  * @help
  * This plugin loads a 'translations.json' file from the 'www' folder and uses it to translate various text strings in the game.
@@ -11889,6 +11892,31 @@
         SRD._jtSRD_MagicVariableUtilPatched = true;
     }
 
+    //BiimSystem.js
+    //2019/01/05
+    //MV
+    function patch_BiimSystem() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            !PluginManager._scripts.some(name => String(name).toLowerCase() === 'biimsystem') ||
+            typeof Window_Base.prototype.drawMessage !== 'function' ||
+            Bitmap._jtBiimSystemPatched
+        ) return;
+        let bootDepth = 0;
+        const _start = Scene_Boot.prototype.start;
+        Scene_Boot.prototype.start = function () {
+            bootDepth++;
+            try { return _start.apply(this, arguments) }
+            finally { bootDepth--; }
+        };
+        const _measureTW = Bitmap.prototype.measureTextWidth;
+        Bitmap.prototype.measureTextWidth = function (text) {
+            if (bootDepth > 0 && text === '全角で１２文字ほど入れば') return TranslationManager.skipPluginTrans(() => _measureTW.apply(this, arguments));
+            return _measureTW.apply(this, arguments);
+        };
+        Bitmap._jtBiimSystemPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -12080,6 +12108,10 @@
     //1.00
     //MV
     //possible retrans
+
+    //ServerSyncVariables.js
+    //MV
+    //server related, discard
 
     //#endregion
 
@@ -12378,6 +12410,7 @@
         patch_SRD_TitleCommandCustomizer();
         patch_SRD_TimedAttack_Results();
         patch_SRD_MagicVariableUtil();
+        patch_BiimSystem();
     };
     //#endregion
 
