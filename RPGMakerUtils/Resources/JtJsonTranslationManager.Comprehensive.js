@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.16.10.2 kido plugins support
+ * @patch ver 0.17.10.14 SomeRanDev(SRD) plugins primary support
+ *        ver 0.16.10.2 kido plugins support
  *        ver 0.15.10.24 newrpg(NRP) plugins primary support
  *        ver 0.14.10.3 Estriole(EST) plugins primary support
  *        ver 0.13.10.6 Galv plugins primary support
@@ -12,7 +13,7 @@
  *        ver 0.9.10.5 Torigoya plugins primary support
  *        ver 0.8.10.14 DarkPlasma plugins primary support
  *        ver 0.7.05.32 FTKR MV plugins support
- *        ver 0.6.05.16 YEP MV plugins support
+ *        ver 0.6.05.17 YEP MV plugins support
  *        ver 0.5.05.5 tomoaky(TM) MV plugins support
  *        ver 0.4.10.11 MOG plugins primary support
  *        ver 0.3.10.2 MKR plugins primary support
@@ -66,8 +67,8 @@
     TranslationManager._dictPath = null;
     TranslationManager._isDictChanged = false;
 
-    TranslationManager._recentText = [];
-    TranslationManager._recentMax = 4; //tweak by experience
+    TranslationManager._recentText = []; //basically retired
+    TranslationManager._recentMax = 4;
 
     TranslationManager._convertedTextSet = new Set();
     TranslationManager._convertedTextQueue = [];
@@ -7090,6 +7091,27 @@
         Window_KeyConfig._jtYEP_KeyboardConfigPatched = true;
     }
 
+    //YEP_BattleEngineCore.js
+    //
+    //MV
+    //<CENTER>
+    function patch_YEP_BattleEngineCore() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof Imported === 'undefined' ||
+            !Imported.YEP_BattleEngineCore ||
+            Window_BattleLog._jtYEP_BattleEngineCorePatched
+        ) return;
+        ['drawCenterLine', 'drawSimpleActionLine'].forEach(name => {
+            const ori = Window_BattleLog.prototype[name];
+            if (typeof ori !== 'function') return;
+            Window_BattleLog.prototype[name] = function () {
+                return TranslationManager.skipPluginTrans(() => ori.apply(this, arguments));
+            };
+        });
+        Window_BattleLog._jtYEP_BattleEngineCorePatched = true;
+    }
+
     //FTKR_AddRoutineMoveCommands.js
     //1.0.1
     //MV
@@ -11434,6 +11456,439 @@
         PluginManager._jtEventCommandByCodePatched = true;
     }
 
+    //SRD_BattlePopupCustomizer.js
+    //1.2.0
+    //MV
+    function patch_SRD_BattlePopupCustomizer() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof SRD === 'undefined' ||
+            !SRD.BattlePopupCustomizer ||
+            typeof Imported === 'undefined' ||
+            !Imported['SumRndmDde Battle Popup Customizer'] ||
+            Sprite_Damage._jtSRD_BattlePopupCustomizerPatched
+        ) return;
+        const _setup = Sprite_Damage.prototype.setup;
+        Sprite_Damage.prototype.setup = function () {
+            return TranslationManager.fetchRawData(() => _setup.apply(this, arguments));
+        };
+        Sprite_Damage._jtSRD_BattlePopupCustomizerPatched = true;
+    }
+
+    //SRD_CharacterCreator.js
+    //1.10
+    //MV
+    function patch_SRD_CharacterCreator() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof SRD === 'undefined' || !SRD.CharacterCreator ||
+            typeof Imported === 'undefined' ||
+            !Imported['SumRndmDde Character Creator'] ||
+            Window_Message._jtSRD_CharacterCreatorPatched
+        ) return;
+        const wrapRaw = function (fn) {
+            return function () {
+                return TranslationManager.fetchRawData(() => {
+                    return fn.apply(this, arguments);
+                })
+            }
+        };
+        Window_CharacterCreator_FolderList.prototype.makeCommandList = wrapRaw(Window_CharacterCreator_FolderList.prototype.makeCommandList);
+        Scene_CharacterCreator.prototype.checkForAlreadyMandatory = wrapRaw(Scene_CharacterCreator.prototype.checkForAlreadyMandatory);
+        Window_Message._jtSRD_CharacterCreatorPatched = true;
+    }
+
+    //SRD_CharacterCreatorEX.js
+    //1.03
+    //MV
+    function patch_SRD_CharacterCreatorEX() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof Imported === 'undefined' ||
+            !Imported['SumRndmDde Character Creator EX'] ||
+            typeof Scene_CharacterCreator === 'undefined' ||
+            typeof Window_CharacterCreator_FolderList === 'undefined' ||
+            typeof Scene_CharacterCreator.prototype.checkForAlreadyMandatory !== 'function' ||
+            typeof Window_CharacterCreator_FolderList.prototype.makeCommandList !== 'function' ||
+            Window_CharacterCreator_FolderList._jtSRD_CharacterCreatorEXPatched
+        ) return;
+        const wrapRaw = function (fn) {
+            return function () {
+                return TranslationManager.fetchRawData(() => {
+                    return fn.apply(this, arguments);
+                })
+            }
+        };
+        Window_CharacterCreator_FolderList.prototype.makeCommandList = wrapRaw(Window_CharacterCreator_FolderList.prototype.makeCommandList);
+        Scene_CharacterCreator.prototype.checkForAlreadyMandatory = wrapRaw(Scene_CharacterCreator.prototype.checkForAlreadyMandatory);
+        Window_CharacterCreator_FolderList._jtSRD_CharacterCreatorEXPatched = true;
+    }
+
+    //SRD_CharacterCreator.js
+    //1.10
+    //MV
+    //SRD_CharacterCreatorEX.js
+    //1.03
+    //MV
+    //SRD_CCEX_MessageFaces.js
+    //1.01
+    //MV
+    function patch_SRD_CC_general() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof SRD === 'undefined' ||
+            Window_Message._jtSRD_CC_generalPatched
+        ) return;
+        const _hasCharacterCreator = !!(SRD.CharacterCreator && typeof SRD.CharacterCreator.Window_Message_drawMessageFace === 'function');
+        const _hasCharacterCreatorEx = !!(SRD.CharacterCreatorEX && typeof SRD.CharacterCreatorEX.Window_Message_drawMessageFace === 'function');
+        const _hasCCEXMsgFaces = !!(SRD.CCEXFaces && typeof Window_Message.prototype.obtainCCExpressionParams === 'function');
+        if (!_hasCharacterCreator && !_hasCharacterCreatorEx && !_hasCCEXMsgFaces) return;
+        let _msgConvertDepth = 0;
+        function _controls(text) {
+            const _matches = [];
+            const _regexp = _hasCCEXMsgFaces ? /<CC\s?Face:[^>\r\n]+>|[\\\x1b]CCFace<[^>\r\n]+>|[\\\x1b]CCReset/gi : /<CC\s?Face:[^>\r\n]+>/gi;
+            let match;
+            while ((match = _regexp.exec(text))) _matches.push(match);
+            return _matches;
+        };
+        const _translate = TranslationManager.translate;
+        TranslationManager.translate = function (text, spaces, times, cache, mask) {
+            if (_msgConvertDepth === 0 || typeof text !== 'string') return _translate.apply(this, arguments);
+            const _matches = _controls(text);
+            if (!_matches.length) return _translate.apply(this, arguments);
+            const ranges = (Array.isArray(mask) ? mask : []).concat(_matches.map(match => [match.index, match.index + match[0].length]));
+            return _translate.call(this, text, spaces, times, cache, ranges);
+        };
+        const _CEC = Window_Message.prototype.convertEscapeCharacters;
+        Window_Message.prototype.convertEscapeCharacters = function () {
+            _msgConvertDepth++;
+            try {
+                return _CEC.apply(this, arguments);
+            } finally {
+                _msgConvertDepth--;
+            }
+        };
+        Window_Message._jtSRD_CC_generalPatched = true;
+    }
+
+    //SRD_GameOverCore.js
+    //1.07
+    //MV
+    function patch_SRD_GameOverCore() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof SRD === 'undefined' || !SRD.GameOverCore ||
+            typeof SRD.GameOverCore.retryBattle !== 'function' ||
+            JsonEx._jtSRD_GameOverCorePatched
+        ) return;
+        const _makeDC = JsonEx.makeDeepCopy;
+        JsonEx.makeDeepCopy = function (object) {
+            if (!(object instanceof Game_Actors)) return _makeDC.apply(this, arguments);
+            const copy = TranslationManager.fetchRawData(() => _makeDC.apply(this, arguments));
+            if (object._data && copy && copy._data) {
+                object._data.forEach(function (actor, index) {
+                    if (actor && copy._data[index]) {
+                        TranslationManager.copyBoundFields(actor, copy._data[index]);
+                    }
+                });
+            }
+            return copy;
+        };
+        JsonEx._jtSRD_GameOverCorePatched = true;
+    }
+
+    //SRD_GoldWindowCustomizer.js
+    //1.06
+    //MV
+    //edge case
+    function patch_SRD_GoldWindowCustomizer() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof SRD === 'undefined' || !SRD.GoldWindowCustomizer ||
+            Window_Gold._jtSRD_GoldWindowCustomizerPatched
+        ) return;
+        const _initialize = Window_Gold.prototype.initialize;
+        Window_Gold.prototype.initialize = function () {
+            const proto = Object.getPrototypeOf(this);
+            if (this.constructor && this.constructor.name === 'Window_Gold_Customized' && !proto._jtGWCPatched) {
+                ['windowWidth', 'windowHeight'].forEach(method => {
+                    const ori = proto[method];
+                    if (typeof ori !== 'function') return;
+                    proto[method] = function () {
+                        return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+                    };
+                });
+                let _refreshFrame = null;
+                const _refresh = proto.refresh;
+                proto.refresh = function () {
+                    const _prevFrame = _refreshFrame;
+                    _refreshFrame = { window: this, rawDepth: TranslationManager._rawDataDepth };
+                    try {
+                        return TranslationManager.fetchRawData(() => _refresh.apply(this, arguments));
+                    } finally {
+                        _refreshFrame = _prevFrame;
+                    }
+                };
+                const _drawTE = proto.drawTextEx;
+                proto.drawTextEx = function () {
+                    if (!_refreshFrame || _refreshFrame.window !== this || _refreshFrame.rawDepth !== 0 || TranslationManager._rawDataDepth !== 1) return _drawTE.apply(this, arguments);
+                    return TranslationManager.fetchTranslatedData(() => _drawTE.apply(this, arguments));
+                };
+                proto._jtGWCPatched = true;
+            }
+            return _initialize.apply(this, arguments);
+        };
+        Window_Gold._jtSRD_GoldWindowCustomizerPatched = true;
+    }
+
+    //SRD_HUDMaker.js
+    //1.6
+    //MV
+    function patch_SRD_HUDMaker() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof HUDManager === 'undefined' || !HUDManager.types ||
+            !HUDManager.types.TextEx || HUDManager._jtSRD_HUDMakerPatched
+        ) return;
+        function rawLogic(owner, name) {
+            if (!owner || typeof owner[name] !== 'function') return;
+            const ori = owner[name];
+            owner[name] = function () {
+                return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => ori.apply(this, arguments)));
+            };
+        };
+        rawLogic(MapHUD.prototype, 'updateActivity');
+        rawLogic(BattleHUD.prototype, 'updateActivity');
+        rawLogic(Sprite_HUDObject.prototype, 'updateActivity');
+        rawLogic(Sprite_HUDText.prototype, 'getNewValue');
+        rawLogic(Sprite_HUDCodeImage.prototype, 'getNewImage');
+        rawLogic(Sprite_HUDGauge.prototype, 'getCurrentValue');
+        rawLogic(Sprite_HUDGauge.prototype, 'getMaxValue');
+        rawLogic(Sprite_HUDImageGauge.prototype, 'getCurrentValue');
+        rawLogic(Sprite_HUDImageGauge.prototype, 'getMaxValue');
+        rawLogic(Sprite_HUDImageText.prototype, 'getValue');
+        rawLogic(Sprite_HUDFace.prototype, 'getActorId');
+        rawLogic(HUDManager, 'createConditionInput');
+        if (typeof Sprite_HUDTextMultiline !== 'undefined') rawLogic(Sprite_HUDTextMultiline.prototype, 'getNewValue');
+        Object.keys(HUDManager.types).forEach(name => {
+            rawLogic(HUDManager.types[name], 'html');
+            rawLogic(HUDManager.types[name], 'format');
+        });
+
+        let _drawingObject = null;
+        const _CEC = Sprite_HUDTextEx.prototype.convertEscapeCharacters;
+        Sprite_HUDTextEx.prototype.convertEscapeCharacters = function (text) {
+            if (_drawingObject === this) return text;
+            if (typeof text !== 'string' || TranslationManager.isRawData() || TranslationManager._translationDisableDepth > 0 || TranslationManager._translatedSkipDepth > 0) {
+                return _CEC.apply(this, arguments);
+            }
+            arguments[0] = TranslationManager.translate(text);
+            return TranslationManager.skipPluginTrans(() => _CEC.apply(this, arguments));
+        };
+        const _drawTE = Sprite_HUDTextEx.prototype.drawTextEx;
+        Sprite_HUDTextEx.prototype.drawTextEx = function (text) {
+            if (_drawingObject !== this && text !== this._value) return _drawTE.apply(this, arguments);
+            const _prev = _drawingObject;
+            _drawingObject = this;
+            try {
+                return TranslationManager.skipPluginTrans(() => _drawTE.apply(this, arguments));
+            } finally {
+                _drawingObject = _prev;
+            }
+        };
+        HUDManager._jtSRD_HUDMakerPatched = true;
+    }
+
+    //SRD_MenuStatusCustomizer.js
+    //1.10
+    //MV
+    function patch_SRD_MenuStatusCustomizer() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof Window_MenuStatus.prototype.drawActorSimpleStatus !== 'function' ||
+            Window_MenuStatus._jtSRD_MenuStatusCustomizerPatched
+        ) return;
+        let _frame = null;
+        const _drawASS = Window_MenuStatus.prototype.drawActorSimpleStatus;
+        Window_MenuStatus.prototype.drawActorSimpleStatus = function () {
+            let _prevFrame = _frame;
+            _frame = { window: this, rawDepth: TranslationManager._rawDataDepth };
+            try {
+                return TranslationManager.fetchRawData(() => _drawASS.apply(this, arguments));
+            } finally {
+                _frame = _prevFrame;
+            }
+        };
+        ['drawText', 'drawTextEx'].forEach(method => {
+            const ori = Window_MenuStatus.prototype[method];
+            Window_MenuStatus.prototype[method] = function () {
+                if (_frame && _frame.window === this && _frame.rawDepth === 0 && TranslationManager._rawDataDepth === 1) {
+                    return TranslationManager.fetchTranslatedData(() => ori.apply(this, arguments));
+                }
+                return ori.apply(this, arguments);
+            };
+        });
+        Window_MenuStatus._jtSRD_MenuStatusCustomizerPatched = true;
+    }
+
+    //SRD_RetryUpgrade.js
+    //1.00
+    //MV
+    function patch_SRD_RetryUpgrade() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof SRD === 'undefined' || !SRD.RetryUpgrade ||
+            typeof Window_RetryCommand === 'undefined' ||
+            typeof Scene_Retry === 'undefined' ||
+            Window_RetryCommand._jtSRD_RetryUpgradePatched
+        ) return;
+        const rawLogic = function (fn) {
+            return function () {
+                return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => fn.apply(this, arguments)));
+            };
+        };
+        if (typeof Window_RetryCommand.prototype.makeCommandList === 'function') {
+            Window_RetryCommand.prototype.makeCommandList = rawLogic(Window_RetryCommand.prototype.makeCommandList);
+        }
+        if (typeof Window_RetryCommand.prototype.callHandler === 'function') {
+            const _callHandler = Window_RetryCommand.prototype.callHandler;
+            Window_RetryCommand.prototype.callHandler = function (symbol) {
+                if (/^command\d+$/.test(symbol)) {
+                    return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _callHandler.apply(this, arguments)));
+                }
+                return _callHandler.apply(this, arguments);
+            };
+        }
+        if (typeof Scene_Retry.prototype.onPersonalOk === 'function') {
+            Scene_Retry.prototype.onPersonalOk = rawLogic(Scene_Retry.prototype.onPersonalOk);
+        }
+        Window_RetryCommand._jtSRD_RetryUpgradePatched = true;
+    }
+
+    //SRD_ReplaceSummons.js
+    //1.00
+    //MV
+    //SRD_SummonCore.js
+    //1.06
+    //MV
+    function patch_SRD_ReplaceSummons() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof SRD === 'undefined' ||
+            !SRD.SummonCore ||
+            typeof Game_Summon !== 'function' ||
+            Game_Summon._jtSRD_ReplaceSummonsPatched
+        ) return;
+        const _initialize = Game_Summon.prototype.initialize;
+        Game_Summon.prototype.initialize = function () {
+            return TranslationManager.fetchRawData(() => _initialize.apply(this, arguments));
+        };
+        const _displayA = Window_BattleLog.prototype.displayAction;
+        Window_BattleLog.prototype.displayAction = function (subject, item) {
+            if (item && item.summonInfo) return TranslationManager.fetchRawData(() => _displayA.apply(this, arguments));
+            return _displayA.apply(this, arguments);
+        };
+        const _displayF = Window_BattleLog.prototype.displayFailure;
+        Window_BattleLog.prototype.displayFailure = function (target) {
+            if (target && target.result().isSummonedThisTurn) return TranslationManager.fetchRawData(() => _displayF.apply(this, arguments));
+            return _displayF.apply(this, arguments);
+        };
+        Game_Summon._jtSRD_ReplaceSummonsPatched = true;
+    }
+
+    //SRD_ShakingText.js
+    //1.12
+    //MV
+    function patch_SRD_ShakingText() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof Imported === 'undefined' ||
+            !Imported['SumRndmDde Shaking Text'] ||
+            typeof Window_Message.prototype.createShakingCharacter !== 'function' ||
+            Window_Message._jtSRD_ShakingTextPatched
+        ) return;
+        const _processNC = Window_Message.prototype.processNormalCharacter;
+        Window_Message.prototype.processNormalCharacter = function () {
+            return TranslationManager.skipPluginTrans(() => _processNC.apply(this, arguments));
+        };
+        Window_Message._jtSRD_ShakingTextPatched = true;
+    }
+
+    //SRD_TitleCommandCustomizer.js
+    //1.11
+    //MV
+    function patch_SRD_TitleCommandCustomizer() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof SRD === 'undefined' ||
+            !SRD.TitleCommandCustomizer ||
+            typeof Imported === 'undefined' ||
+            !Imported['SumRndmDde Title Command Customizer'] ||
+            typeof Window_TitleCommand.prototype.reorganizeTitleCommandList !== 'function' ||
+            Window_TitleCommand._jtSRD_TitleCommandCustomizerPatched
+        ) return;
+        const _makeCL = Window_TitleCommand.prototype.makeCommandList;
+        Window_TitleCommand.prototype.makeCommandList = function () {
+            return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _makeCL.apply(this, arguments)));
+        };
+        Window_TitleCommand._jtSRD_TitleCommandCustomizerPatched = true;
+    }
+
+    //SRD_TimedAttack_Results.js
+    //1.01
+    //MV
+    function patch_SRD_TimedAttack_Results() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof Imported === 'undefined' ||
+            !Imported['SumRndmDde Timed Attack Results'] ||
+            typeof Sprite_TimedAttackResults === 'undefined' ||
+            Sprite_TimedAttackResults._jtSRD_TimedAttack_ResultsPatched
+        ) return;
+        const _digitW = Sprite_TimedAttackResults.prototype.digitWidth;
+        if (typeof _digitW === 'function') {
+            Sprite_TimedAttackResults.prototype.digitWidth = function () {
+                return TranslationManager.disablePluginTrans(() => _digitW.apply(this, arguments));
+            };
+        }
+        const _setup = Sprite_TimedAttackResults.prototype.setup;
+        if (typeof _setup === 'function') {
+            Sprite_TimedAttackResults.prototype.setup = function () {
+                return TranslationManager.fetchRawData(() => _setup.apply(this, arguments));
+            };
+        }
+        const _createDigits = Sprite_TimedAttackResults.prototype.createDigits;
+        if (typeof _createDigits === 'function') {
+            Sprite_TimedAttackResults.prototype.createDigits = function (baseRow, string) {
+                if (typeof string === 'string' && TranslationManager._translationDisableDepth === 0 && TranslationManager._translatedSkipDepth === 0) {
+                    arguments[1] = TranslationManager.translate(string);
+                }
+                return TranslationManager.disablePluginTrans(() => _createDigits.apply(this, arguments));
+            };
+        }
+        Sprite_TimedAttackResults._jtSRD_TimedAttack_ResultsPatched = true;
+    }
+
+    //SRD_MagicVariableUtil.js
+    //1.1.0
+    //MZ
+    function patch_SRD_MagicVariableUtil() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof SRD === 'undefined' ||
+            !SRD.MagicVariableUtil ||
+            SRD._jtSRD_MagicVariableUtilPatched
+        ) return;
+        [Game_Variables.prototype, Game_Switches.prototype].forEach(proto => {
+            const _getHelper = proto.getHelper;
+            if (typeof _getHelper !== 'function') return;
+            proto.getHelper = function () {
+                return TranslationManager.fetchRawData(() => _getHelper.apply(this, arguments));
+            };
+        });
+        SRD._jtSRD_MagicVariableUtilPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -11600,6 +12055,31 @@
     //1.1.0
     //MZ
     //tiny retrans
+
+    //SRD_AltMenuScreen_Info.js
+    //1.00
+    //MV
+    //possible mismatch n retrans
+
+    //SRD_AltMenuScreen_KH.js
+    //1.03
+    //MV
+    //same as above. <br> in msg
+
+    //SRD_BattleLogUpgrade.js
+    //1.00
+    //MV
+    //possible retrans when using YEP msg core
+
+    //SRD_MovieCredits.js
+    //1.00
+    //MV
+    //never seen SRD.TranslationEngine
+
+    //SRD_PKM_4MovesOnly.js
+    //1.00
+    //MV
+    //possible retrans
 
     //#endregion
 
@@ -11774,6 +12254,7 @@
         patch_YEP_X_ItemRequirements();
         patch_YEP_X_EquipSkillTiers();
         patch_YEP_KeyboardConfig();
+        patch_YEP_BattleEngineCore();
         patch_FTKR_AddRoutineMoveCommands();
         patch_FTKR_AISkillEvaluate();
         patch_FTKR_AutoStateConditions();
@@ -11883,6 +12364,20 @@
         patch_ItemCombinationMZ();
         patch_ExtraWindow();
         patch_EventCommandByCode();
+        patch_SRD_BattlePopupCustomizer();
+        patch_SRD_CharacterCreator();
+        patch_SRD_CharacterCreatorEX();
+        patch_SRD_CC_general();
+        patch_SRD_GameOverCore();
+        patch_SRD_GoldWindowCustomizer();
+        patch_SRD_HUDMaker();
+        patch_SRD_MenuStatusCustomizer();
+        patch_SRD_RetryUpgrade();
+        patch_SRD_ReplaceSummons();
+        patch_SRD_ShakingText();
+        patch_SRD_TitleCommandCustomizer();
+        patch_SRD_TimedAttack_Results();
+        patch_SRD_MagicVariableUtil();
     };
     //#endregion
 
