@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.19.05.24 Yana MV plugins support
+ * @patch ver 0.20.10.2 mattuup(MAT) plugins primary support
+ *        ver 0.19.05.24 Yana MV plugins support
  *        ver 0.18.05.1 krmbn0576/くらむぼん plugins primary support
  *        ver 0.17.10.14 SomeRanDev(SRD) plugins primary support
  *        ver 0.16.10.2 kido plugins support
@@ -12709,6 +12710,52 @@
         TranslationManager._jtExtendEscapeCharactersPatched = true;
     }
 
+    //MAT_AnTaresRemastere.js
+    //1.01
+    //MZ
+    function patch_MAT_AnTaresRemastere() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof DataManager.ATitemparamname !== 'function' ||
+            DataManager._jtMAT_AnTaresRemasterePatched
+        ) return;
+        const _AT = DataManager.ATitemparamname;
+        DataManager.ATitemparamname = function () {
+            if (TranslationManager.isRawData() || TranslationManager._translationDisableDepth > 0 || TranslationManager._translatedSkipDepth > 0) {
+                return _AT.apply(this, arguments);
+            }
+            const text = TranslationManager.fetchRawData(() => _AT.apply(this, arguments));
+            return TranslationManager.translate(text);
+        };
+        DataManager._jtMAT_AnTaresRemasterePatched = true;
+    }
+
+    //MAT_AddPartyloser.js
+    //1.03
+    //MZ
+    function patch_MAT_AddPartyloser() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof Game_Enemy.prototype.displaylosermes !== 'function' ||
+            Game_Enemy._jtMAT_AddPartyloserPatched
+        ) return;
+        let msgSetupDepth = 0;
+        const _displayL = Game_Enemy.prototype.displaylosermes;
+        Game_Enemy.prototype.displaylosermes = function () {
+            msgSetupDepth++;
+            try { return TranslationManager.fetchRawData(() => _displayL.apply(this, arguments)); }
+            finally { msgSetupDepth--; }
+        };
+        const _setCC = Game_Message.prototype.setChoiceCallback;
+        Game_Message.prototype.setChoiceCallback = function (callback) {
+            if (msgSetupDepth === 0 || typeof callback !== 'function') return _setCC.apply(this, arguments);
+            return _setCC.call(this, function () {
+                return TranslationManager.fetchRawData(() => callback.apply(this, arguments));
+            });
+        };
+        Game_Enemy._jtMAT_AddPartyloserPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -13235,6 +13282,8 @@
         patch_WindowHelpR();
         patch_HitandEvaFormula();
         patch_MessageAlignmentEC();
+        patch_MAT_AnTaresRemastere();
+        patch_MAT_AddPartyloser();
     };
     //#endregion
 
