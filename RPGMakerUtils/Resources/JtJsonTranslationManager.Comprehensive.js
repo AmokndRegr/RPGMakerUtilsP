@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.24.05.1 Moooty(MT) MV plugins primary support
+ * @patch ver 0.25.05.1 gentlawk/BlueRedZone(BMSP) MV plugins primary support
+ *        ver 0.24.05.1 Moooty(MT) MV plugins primary support
  *        ver 0.23.05.5 Yami Engine Delta/Dr.Yami(YED) MV plugins primary support
  *        ver 0.22.05.2 Sabakan03(Saba) MV plugins primary support
  *        ver 0.21.05.5 Mr.H/イロスマRPG製作委員会(IRPP) MV plugins primary support
@@ -13117,6 +13118,30 @@
         Game_MTSubstitute._jtMTSubstitutePatched = true;
     }
 
+    //BMSP_EventBeforeAction.js
+    //1.03
+    //MV
+    function patch_BMSP_EventBeforeAction() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof BMSP === 'undefined' ||
+            !BMSP.EventBeforeAction ||
+            typeof BMSP.EventBeforeAction.meetsConditions !== 'function' ||
+            BMSP._jtBMSP_EventBeforeActionPatched
+        ) return;
+        const _meetsC = BMSP.EventBeforeAction.meetsConditions;
+        BMSP.EventBeforeAction.meetsConditions = function () {
+            return TranslationManager.fetchRawData(() => _meetsC.apply(this, arguments));
+        };
+        if (typeof Window_BattleLog.prototype.displayAction === 'function') {
+            const _displayA = Window_BattleLog.prototype.displayAction;
+            Window_BattleLog.prototype.displayAction = function () {
+                return TranslationManager.fetchRawData(() => _displayA.apply(this, arguments));
+            };
+        }
+        BMSP._jtBMSP_EventBeforeActionPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -13661,6 +13686,7 @@
         patch_YED_LunaEngine();
         patch_YED_SkillShop();
         patch_MTSubstitute();
+        patch_BMSP_EventBeforeAction();
     };
     //#endregion
 
