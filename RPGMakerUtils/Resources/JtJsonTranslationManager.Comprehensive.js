@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.20.10.2 mattuup(MAT) plugins primary support
+ * @patch ver 0.21.05.5 Mr.H/イロスマRPG製作委員会(IRPP) MV plugins primary support
+ *        ver 0.20.10.2 mattuup(MAT) plugins primary support
  *        ver 0.19.05.24 Yana MV plugins support
  *        ver 0.18.05.1 krmbn0576/くらむぼん plugins primary support
  *        ver 0.17.10.14 SomeRanDev(SRD) plugins primary support
@@ -12756,6 +12757,101 @@
         Game_Enemy._jtMAT_AddPartyloserPatched = true;
     }
 
+    //IRPP_MV_BaseParamEX.js
+    //MV
+    function patch_IRPP_MV_BaseParamEX() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof Imported === 'undefined' ||
+            !Imported.IRPP_MV_BaseParamEX ||
+            typeof Game_Actor.prototype.classBaseParamFormula !== 'function' ||
+            Game_Actor._jtIRPP_MV_BaseParamEXPatched
+        ) return;
+        const _classBPF = Game_Actor.prototype.classBaseParamFormula;
+        Game_Actor.prototype.classBaseParamFormula = function () {
+            return TranslationManager.fetchRawData(() => _classBPF.apply(this, arguments));
+        };
+        Game_Actor._jtIRPP_MV_BaseParamEXPatched = true;
+    }
+
+    //IRPP_MV_EscapeRatioEX.js
+    //MV
+    function patch_IRPP_MV_EscapeRatioEX() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof Imported === 'undefined' ||
+            !Imported.IRPP_MV_EscapeRatioEX ||
+            typeof BattleManager.makeEscapeRatio !== 'function' ||
+            BattleManager._jtIRPP_MV_EscapeRatioEXPatched
+        ) return;
+        const _makeER = BattleManager.makeEscapeRatio;
+        BattleManager.makeEscapeRatio = function () {
+            return TranslationManager.fetchRawData(() => _makeER.apply(this, arguments));
+        };
+        BattleManager._jtIRPP_MV_EscapeRatioEXPatched = true;
+    }
+
+    //IRPP_MV_PreemtiveRateEX.js
+    //MV
+    function patch_IRPP_MV_PreemtiveRateEX() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof Imported === 'undefined' ||
+            !Imported.IRPP_MV_PreemtiveRateEX ||
+            Game_Party._jtIRPP_MV_PreemtiveRateEXPatched
+        ) return;
+        ['ratePreemptive', 'rateSurprise'].forEach(method => {
+            const ori = Game_Party.prototype[method];
+            if (typeof ori !== 'function') return;
+            Game_Party.prototype[method] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        });
+        Game_Party._jtIRPP_MV_PreemtiveRateEXPatched = true;
+    }
+
+    //IRPP_MV_ProcessVictoryEX.js
+    //MV
+    function patch_IRPP_MV_ProcessVictoryEX() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof Imported === 'undefined' ||
+            !Imported.IRPP_MV_ProcessVictoryEX ||
+            Imported.YEP_VictoryAftermath ||
+            Window_Base._jtIRPP_MV_ProcessVictoryEXPatched
+        ) return;
+        const params = PluginManager.parameters('IRPP_MV_ProcessVictoryEX');
+        if (Number(params['Result Popup'] || 0) !== 1) return;
+        const _textW = Window_Base.prototype.textWidth;
+        Window_Base.prototype.textWidth = function (text) {
+            if (this.constructor.name === 'Window_BattleResults' && text === TextManager.expA + '  ') {
+                return TranslationManager.skipPluginTrans(() => _textW.apply(this, arguments));
+            }
+            return _textW.apply(this, arguments);
+        };
+        Window_Base._jtIRPP_MV_ProcessVictoryEXPatched = true;
+    }
+
+    //IRPP_MV_EnemyBookEX.js
+    //MV
+    function patch_IRPP_MV_EnemyBookEX() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof Imported === 'undefined' ||
+            !Imported.IRPP_MV_EnemyBookEX ||
+            Window_Base._jtIRPP_MV_EnemyBookEXPatched
+        ) return;
+        const _textW = Window_Base.prototype.textWidth;
+        Window_Base.prototype.textWidth = function (text) {
+            if (TranslationManager._translationDisableDepth > 0 || TranslationManager._translatedSkipDepth > 0 ||
+                this.constructor.name !== 'Window_EnemyBookStatus' || text !== TextManager.expA + '  '
+            ) return _textW.apply(this, arguments);
+            const displayText = TranslationManager.translate(TextManager.expA) + '  ';
+            return TranslationManager.skipPluginTrans(() => _textW.call(this, displayText));
+        };
+        Window_Base._jtIRPP_MV_EnemyBookEXPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -13284,6 +13380,11 @@
         patch_MessageAlignmentEC();
         patch_MAT_AnTaresRemastere();
         patch_MAT_AddPartyloser();
+        patch_IRPP_MV_BaseParamEX();
+        patch_IRPP_MV_EscapeRatioEX();
+        patch_IRPP_MV_PreemtiveRateEX();
+        patch_IRPP_MV_ProcessVictoryEX();
+        patch_IRPP_MV_EnemyBookEX();
     };
     //#endregion
 
