@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.22.05.2 Sabakan03(Saba) MV plugins primary support
+ * @patch ver 0.23.05.5 Yami Engine Delta/Dr.Yami(YED) MV plugins primary support
+ *        ver 0.22.05.2 Sabakan03(Saba) MV plugins primary support
  *        ver 0.21.05.5 Mr.H/イロスマRPG製作委員会(IRPP) MV plugins primary support
  *        ver 0.20.10.2 mattuup(MAT) plugins primary support
  *        ver 0.19.05.24 Yana MV plugins support
@@ -28,6 +29,7 @@
  *          2. WishListForFusionItem n NotifyWishList from DarkPlasma may need rework after Torigoya patch.
  *          3. Window_Command.prototype.addCommand trans disabled, old patches review needed.
  *          4. SimpleMsgSideViewMZ related override
+ *          5. enemy name in battle retrans? [Window_BattleEnemy.prototype, 'drawItem']/[Window_Help.prototype, 'drawBattler']/[Window_EnemyVisualSelect.prototype, 'updateWindowSize']/[Window_EnemyVisualSelect.prototype, 'refresh']
  * @known compatible plugins
  *  しおいぬ/co_inu(PD)
  *
@@ -12948,26 +12950,35 @@
     }
 
     //YED_WordWrap.js
+    //1.0.0
     //MV
     function patch_YED_WordWrap() {
         if (
             Utils.RPGMAKER_NAME !== 'MV' ||
-            typeof YED === 'undefined' || !YED.WordWrap ||
+            typeof Window_Base.prototype.enableWordWrap !== 'function' ||
             typeof Window_Base.prototype.needWrap !== 'function' ||
             typeof Window_Base.prototype.convertWordWrapEscapeCharacters !== 'function' ||
             TranslationManager._jtYED_WordWrapPatched
         ) return;
+        function tagSignature(text) {
+            return (text.match(/<(?:wrap|breakword|br)>/gi) || []).map(tag => tag.toLowerCase()).join('');
+        }
         //don like this but plugin entrance way 2 vague
         const _translate = TranslationManager.translate;
         TranslationManager.translate = function (text, detectStartWhitespace, times, cache, mask) {
             if (typeof text === 'string') {
                 const tagRanges = [];
-                const regexp = /<(?:wrap|br)>/gi;
+                const regexp = /<(?:wrap|breakword|br)>/gi;
                 let match;
                 while ((match = regexp.exec(text))) tagRanges.push([match.index, regexp.lastIndex]);
-                if (tagRanges.length > 0) {
-                    return _translate.call(this, text, detectStartWhitespace, times, cache, (Array.isArray(mask) ? mask : []).concat(tagRanges));
-                }
+                if (!tagRanges.length) return _translate.apply(this, arguments);
+                const candidate = this._dict && this._dict[text];
+                if (
+                    (!Array.isArray(mask) || !mask.length) &&
+                    typeof candidate === 'string' &&
+                    tagSignature(text) === tagSignature(candidate)
+                ) return _translate.apply(this, arguments);
+                return _translate.call(this, text, detectStartWhitespace, times, cache, (Array.isArray(mask) ? mask : []).concat(tagRanges));
             }
             return _translate.apply(this, arguments);
         };
@@ -12976,6 +12987,114 @@
             return TranslationManager.skipPluginTrans(() => _needW.apply(this, arguments));
         };
         TranslationManager._jtYED_WordWrapPatched = true;
+    }
+
+    //YED_Hospital.js
+    //1.1.1
+    //MV
+    function patch_YED_Hospital() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof YED === 'undefined' ||
+            !YED.Hospital || !YED.Hospital.Windows ||
+            !YED.Hospital.Windows.HospitalHelp ||
+            typeof YED.Hospital.Windows.HospitalHelp.prototype._getHelpText !== 'function' ||
+            YED._jtYED_HospitalPatched
+        ) return;
+        const _getHT = YED.Hospital.Windows.HospitalHelp.prototype._getHelpText;
+        YED.Hospital.Windows.HospitalHelp.prototype._getHelpText = function () {
+            return TranslationManager.fetchRawData(() => _getHT.apply(this, arguments));
+        };
+        YED._jtYED_HospitalPatched = true;
+    }
+
+    //YED_InfectiveState.js
+    //1.0.0
+    //MV
+    function patch_YED_InfectiveState() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof YED === 'undefined' ||
+            !YED.InfectiveState ||
+            typeof BattleManager.displayInfectedStates !== 'function' ||
+            BattleManager._jtYED_InfectiveStatePatched
+        ) return;
+        const _displayIS = BattleManager.displayInfectedStates;
+        BattleManager.displayInfectedStates = function () {
+            return TranslationManager.fetchRawData(() => _displayIS.apply(this, arguments));
+        };
+        BattleManager._jtYED_InfectiveStatePatched = true;
+    }
+
+    //YED_LunaEngine.js
+    //MV
+    function patch_YED_LunaEngine() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof LunaEngine === 'undefined' ||
+            !LunaEngine.Core ||
+            !LunaEngine.Core.Sprite ||
+            LunaEngine._jtYED_LunaEnginePatched
+        ) return;
+        const sprites = LunaEngine.Core.Sprite;
+        if (
+            !sprites.GUI ||
+            !sprites.GUIText ||
+            !sprites.GUIIcons ||
+            !sprites.GUIGauge
+        ) return;
+        const rawLogic = function (fn) {
+            return function () {
+                return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => fn.apply(this, arguments)));
+            };
+        };
+        sprites.GUI.prototype._evalConfig = rawLogic(sprites.GUI.prototype._evalConfig);
+        sprites.GUI.prototype._evalCondition = rawLogic(sprites.GUI.prototype._evalCondition);
+        sprites.GUIIcons.prototype._getIconIds = rawLogic(sprites.GUIIcons.prototype._getIconIds);
+        sprites.GUIGauge.prototype._getRate = rawLogic(sprites.GUIGauge.prototype._getRate);
+        const _refreshGUI = sprites.GUIText.prototype._refreshGUI;
+        sprites.GUIText.prototype._refreshGUI = function () {
+            if (TranslationManager._translationDisableDepth > 0 || TranslationManager._translatedSkipDepth > 0) return _refreshGUI.apply(this, arguments);
+            if (TranslationManager.isRawData()) return TranslationManager.disablePluginTrans(() => _refreshGUI.apply(this, arguments));
+            const text = TranslationManager.translate(this.text);
+            return TranslationManager.skipPluginTrans(() => {
+                const lines = text.split('\n');
+                let width = 0;
+                for (let i = 0; i < lines.length; i++) {
+                    if (width < this.textWidth(lines[i])) {
+                        width = this.textWidth(lines[i]);
+                    }
+                }
+                width += this.textPadding() * 2;
+                const height = this.lineHeight() * lines.length;
+                this.bitmap = new Bitmap(width, height);
+                this.drawTextEx(text, this.textPadding(), 0);
+            });
+        };
+        LunaEngine._jtYED_LunaEnginePatched = true;
+    }
+
+    //YED_SkillShop.js
+    //1.0.1
+    //MV
+    function patch_YED_SkillShop() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof YED === 'undefined' ||
+            !YED.SkillShop ||
+            typeof Game_Actor.prototype._canBuySkillCustom !== 'function' ||
+            typeof Game_Actor.prototype._paySkillBuyCostCustom !== 'function' ||
+            YED._jtYED_SkillShopPatched
+        ) return;
+        const _canBSC = Game_Actor.prototype._canBuySkillCustom;
+        Game_Actor.prototype._canBuySkillCustom = function () {
+            return TranslationManager.fetchRawData(() => _canBSC.apply(this, arguments));
+        };
+        const _paySBCC = Game_Actor.prototype._paySkillBuyCostCustom;
+        Game_Actor.prototype._paySkillBuyCostCustom = function () {
+            return TranslationManager.fetchRawData(() => _paySBCC.apply(this, arguments));
+        };
+        YED._jtYED_SkillShopPatched = true;
     }
 
     //#endregion
@@ -13517,6 +13636,10 @@
         patch_IRPP_MV_EnemyBookEX();
         patch_Saba_BackLog();
         patch_Saba_SimpleScenario();
+        patch_YED_Hospital();
+        patch_YED_InfectiveState();
+        patch_YED_LunaEngine();
+        patch_YED_SkillShop();
     };
     //#endregion
 
