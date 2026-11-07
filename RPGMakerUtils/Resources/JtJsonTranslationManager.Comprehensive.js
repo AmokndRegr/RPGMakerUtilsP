@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.21.05.5 Mr.H/イロスマRPG製作委員会(IRPP) MV plugins primary support
+ * @patch ver 0.22.05.2 Sabakan03(Saba) MV plugins primary support
+ *        ver 0.21.05.5 Mr.H/イロスマRPG製作委員会(IRPP) MV plugins primary support
  *        ver 0.20.10.2 mattuup(MAT) plugins primary support
  *        ver 0.19.05.24 Yana MV plugins support
  *        ver 0.18.05.1 krmbn0576/くらむぼん plugins primary support
@@ -196,13 +197,13 @@
     };
     //using [) settings
 
-    TranslationManager.getIndex = function (rawText, subString, overlapping = false) {
+    TranslationManager.getIndex = function (rawText, _subString, overlapping = false) {
         // assume its in text
         const positions = [];
         let pos = 0;
-        while ((pos = rawText.indexOf(subString, pos)) !== -1) {
+        while ((pos = rawText.indexOf(_subString, pos)) !== -1) {
             positions.push(pos);
-            pos += overlapping ? 1 : subString.length;
+            pos += overlapping ? 1 : _subString.length;
         }
         return positions;
     };
@@ -12852,6 +12853,131 @@
         Window_Base._jtIRPP_MV_EnemyBookEXPatched = true;
     }
 
+    //Saba_BackLog.js
+    //Ver 2016-03-30 20:06:42
+    //MV
+    function patch_Saba_BackLog() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof Saba === 'undefined' || !Saba.BackLog ||
+            !Saba.BackLog.$gameBackLog ||
+            Saba.BackLog._jtSaba_BackLogPatched
+        ) return;
+        const manager = Saba.BackLog.$gameBackLog;
+        const prototype = Object.getPrototypeOf(manager);
+        if (typeof prototype.addLog !== 'function') return;
+        const snapshots = new WeakMap();
+        const _addL = prototype.addLog;
+        prototype.addLog = function (name, message) {
+            const result = TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _addL.apply(this, arguments)));
+            const log = this.logList[this.logList.length - 1];
+            if (log) {
+                const translated = TranslationManager.translate(message);
+                const displayContent = Object.create(Window_Base.prototype);
+                //saba wont modify vanilla CEC
+                const displayMessage = TranslationManager.skipPluginTrans(() => displayContent.convertEscapeCharacters(translated));
+                snapshots.set(log, {
+                    rawMessage: log.message, displayMessage: displayMessage
+                });
+            }
+            return result;
+        };
+        function drawTranslatedLog(log, y) {
+            if (TranslationManager.isRawData() || TranslationManager._translationDisableDepth > 0 || TranslationManager._translatedSkipDepth > 0) {
+                return this._jtBackLogDrawLog.call(this, log, y); //just in case
+            }
+            const snapshot = snapshots.get(log);
+            let message = snapshot && snapshot.rawMessage === log.message ? snapshot.displayMessage : TranslationManager.translate(log.message);
+            const named = !!log.name;
+            const name = named ? TranslationManager.translate(log.name) : log.name;
+            if (named) {
+                if (log.message.charAt(log.message.length - 1) === '。' && message.charAt(message.length - 1) === '。') {
+                    message = message.substring(0, message.length - 1);
+                }
+                message += '」';
+            }
+            const descriptor = Object.getOwnPropertyDescriptor(this, 'drawTextEx');
+            const _drawTE = this.drawTextEx;
+            let drawIndex = 0;
+            this.drawTextEx = function (text, x, drawY) {
+                drawIndex++;
+                if (named && drawIndex === 1) text = name;
+                if (drawIndex === (named ? 3 : 1)) text = message;
+                return _drawTE.call(this, text, x, drawY);
+            };
+            try { return TranslationManager.skipPluginTrans(() => this._jtBackLogDrawLog.call(this, log, y)) }
+            finally {
+                if (descriptor) Object.defineProperty(this, 'drawTextEx', descriptor);
+                else delete this.drawTextEx;
+            }
+        };
+        const _initialize = Window_Base.prototype.initialize;
+        Window_Base.prototype.initialize = function () {
+            const result = _initialize.apply(this, arguments);
+            const prototype = Object.getPrototypeOf(this);
+            const isBackLog = prototype && ['drawLogs', 'drawLog', 'logMargin', 'textAreaWidth'].every(method => Object.prototype.hasOwnProperty.call(prototype, method) && typeof prototype[method] === 'function');
+            if (isBackLog && !Object.prototype.hasOwnProperty.call(this, '_jtBackLogDrawLog')) {
+                this._jtBackLogDrawLog = this.drawLog;
+                this.drawLog = drawTranslatedLog;
+            }
+            return result;
+        };
+        Saba.BackLog._jtSaba_BackLogPatched = true;
+    }
+
+    //Saba_SimpleScenario.js
+    //Ver 2016-09-19 00:11:56
+    //MV
+    function patch_Saba_SimpleScenario() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof Saba === 'undefined' || !Saba.SimpleScenario ||
+            Saba.SimpleScenario._jtSaba_SimpleScenarioPatched
+        ) return;
+        const _cmd111 = Game_Interpreter.prototype.command111;
+        Game_Interpreter.prototype.command111 = function () {
+            if (this._params[0] !== 12) return _cmd111.apply(this, arguments);
+            return TranslationManager.fetchRawData(() => _cmd111.apply(this, arguments));
+        };
+        const _processMC = Game_Character.prototype.processMoveCommand;
+        Game_Character.prototype.processMoveCommand = function (command) {
+            if (command.code !== Game_Character.ROUTE_SCRIPT) return _processMC.apply(this, arguments);
+            return TranslationManager.fetchRawData(() => _processMC.apply(this, arguments));
+        };
+        Saba.SimpleScenario._jtSaba_SimpleScenarioPatched = true;
+    }
+
+    //YED_WordWrap.js
+    //MV
+    function patch_YED_WordWrap() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof YED === 'undefined' || !YED.WordWrap ||
+            typeof Window_Base.prototype.needWrap !== 'function' ||
+            typeof Window_Base.prototype.convertWordWrapEscapeCharacters !== 'function' ||
+            TranslationManager._jtYED_WordWrapPatched
+        ) return;
+        //don like this but plugin entrance way 2 vague
+        const _translate = TranslationManager.translate;
+        TranslationManager.translate = function (text, detectStartWhitespace, times, cache, mask) {
+            if (typeof text === 'string') {
+                const tagRanges = [];
+                const regexp = /<(?:wrap|br)>/gi;
+                let match;
+                while ((match = regexp.exec(text))) tagRanges.push([match.index, regexp.lastIndex]);
+                if (tagRanges.length > 0) {
+                    return _translate.call(this, text, detectStartWhitespace, times, cache, (Array.isArray(mask) ? mask : []).concat(tagRanges));
+                }
+            }
+            return _translate.apply(this, arguments);
+        };
+        const _needW = Window_Base.prototype.needWrap;
+        Window_Base.prototype.needWrap = function () {
+            return TranslationManager.skipPluginTrans(() => _needW.apply(this, arguments));
+        };
+        TranslationManager._jtYED_WordWrapPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -13056,6 +13182,10 @@
     //MiniInformationWindow.js
     //1.031
     //possible retrans
+
+    //Saba_Performance.js
+    //MV
+    //rlly limited use case
 
     //#endregion
 
@@ -13385,6 +13515,8 @@
         patch_IRPP_MV_PreemtiveRateEX();
         patch_IRPP_MV_ProcessVictoryEX();
         patch_IRPP_MV_EnemyBookEX();
+        patch_Saba_BackLog();
+        patch_Saba_SimpleScenario();
     };
     //#endregion
 
@@ -13542,6 +13674,7 @@
     Scene_Boot.prototype.isReady = function () {
         const ready = _Scene_Boot_isReady.apply(this, arguments);
         if (ready && !DataManager._translationApplied && TranslationManager.isInitialized()) {
+            patch_YED_WordWrap();
             patch_DescriptionTemplate();
             _registerSGCategoryTrans();
             patch_YEP_MessageCore();
