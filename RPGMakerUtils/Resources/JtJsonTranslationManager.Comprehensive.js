@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.23.05.5 Yami Engine Delta/Dr.Yami(YED) MV plugins primary support
+ * @patch ver 0.24.05.1 Moooty(MT) MV plugins primary support
+ *        ver 0.23.05.5 Yami Engine Delta/Dr.Yami(YED) MV plugins primary support
  *        ver 0.22.05.2 Sabakan03(Saba) MV plugins primary support
  *        ver 0.21.05.5 Mr.H/イロスマRPG製作委員会(IRPP) MV plugins primary support
  *        ver 0.20.10.2 mattuup(MAT) plugins primary support
@@ -12079,6 +12080,7 @@
     function patch_ItemStorage() {
         if (
             Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof Imported === 'undefined' ||
             !Imported.ItemStorage ||
             Game_Party._jtItemStoragePatched
         ) return;
@@ -13097,6 +13099,24 @@
         YED._jtYED_SkillShopPatched = true;
     }
 
+    //MTSubstitute.js
+    //1.00
+    //MV
+    //not sure if its necessary given trans will almost always break its mapping
+    function patch_MTSubstitute() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof Game_MTSubstitute === 'undefined' ||
+            typeof Game_MTSubstitute.prototype.substitute !== 'function' ||
+            Game_MTSubstitute._jtMTSubstitutePatched
+        ) return;
+        const _substitute = Game_MTSubstitute.prototype.substitute;
+        Game_MTSubstitute.prototype.substitute = function () {
+            return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _substitute.apply(this, arguments)));
+        };
+        Game_MTSubstitute._jtMTSubstitutePatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -13640,6 +13660,7 @@
         patch_YED_InfectiveState();
         patch_YED_LunaEngine();
         patch_YED_SkillShop();
+        patch_MTSubstitute();
     };
     //#endregion
 
