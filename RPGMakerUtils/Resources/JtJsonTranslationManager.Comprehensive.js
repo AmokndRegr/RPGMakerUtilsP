@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.28.10.1 Torobo(trb) plugins limited support
+ * @patch ver 0.29.05.1 kuina games/蔦森くいな MV plugins primary support
+ *        ver 0.28.10.1 Torobo(trb) plugins limited support
  *        ver 0.27.10.1 TYPE74RX-T(RX_T) plugins primary support
  *        ver 0.26.10.5 Ayatam plugins limited support
  *        ver 0.25.05.1 gentlawk/BlueRedZone(BMSP) MV plugins primary support
@@ -13272,6 +13273,25 @@
         Scene_Equip._jtTrb_EquipSoundPatched = true;
     }
 
+    //EventInformation.js
+    //1.1.1
+    //MV
+    function patch_EventInformation() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof _PD_EventInfomation === 'undefined' ||
+            typeof _PD_EventInfomation.setInformation !== 'function' ||
+            _PD_EventInfomation._jtEventInformationPatched
+        ) return;
+        const _setI = _PD_EventInfomation.setInformation;
+        _PD_EventInfomation.setInformation = function (eventId, text, fontSize) {
+            if (typeof text !== 'string' || TranslationManager._translationDisableDepth > 0 || TranslationManager._translatedSkipDepth > 0) return _setI.apply(this, arguments);
+            const displayText = TranslationManager.translate(text);
+            return TranslationManager.skipPluginTrans(() => _setI.call(this, eventId, displayText, fontSize));
+        };
+        _PD_EventInfomation._jtEventInformationPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -13847,6 +13867,7 @@
         patch_Ayatam_SceneCustom();
         patch_RX_T_ActionDelayTPB();
         patch_Trb_EquipSound();
+        patch_EventInformation();
     };
     //#endregion
 
