@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.27.10.1 TYPE74RX-T(RX_T) plugins primary support
+ * @patch ver 0.28.10.1 Torobo(trb) plugins limited support
+ *        ver 0.27.10.1 TYPE74RX-T(RX_T) plugins primary support
  *        ver 0.26.10.5 Ayatam plugins limited support
  *        ver 0.25.05.1 gentlawk/BlueRedZone(BMSP) MV plugins primary support
  *        ver 0.24.05.1 Moooty(MT) MV plugins primary support
@@ -35,7 +36,7 @@
  *          4. SimpleMsgSideViewMZ related override
  *          5. enemy name in battle retrans? [Window_BattleEnemy.prototype, 'drawItem']/[Window_Help.prototype, 'drawBattler']/[Window_EnemyVisualSelect.prototype, 'updateWindowSize']/[Window_EnemyVisualSelect.prototype, 'refresh']
  * @known compatible plugins
- *  しおいぬ/co_inu(PD)
+ *  しおいぬ/co_inu(PD); sanshiro(SAN)
  *
  * @help
  * This plugin loads a 'translations.json' file from the 'www' folder and uses it to translate various text strings in the game.
@@ -13242,6 +13243,35 @@
         Window_BattleLog._jtRX_T_ActionDelayTPBPatched = true;
     }
 
+    //Trb_EquipSound.js
+    //MV
+    function patch_Trb_EquipSound() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof Window_EquipSlot.prototype.updateWait !== 'function' ||
+            typeof Scene_Equip.prototype.createMessageWindow !== 'function' ||
+            Scene_Equip._jtTrb_EquipSoundPatched
+        ) return;
+        let nameFrame = null;
+        const _onIO = Scene_Equip.prototype.onItemOk;
+        const _actorName = Game_Actor.prototype.name;
+        Scene_Equip.prototype.onItemOk = function () {
+            let item = this._itemWindow.item();
+            let text = item && (item.meta.equipText || item.meta.equipmentText);
+            if (typeof text !== 'string' || !/%1(?![0-9])/.test(text)) return _onIO.apply(this, arguments);
+            const previousFrame = nameFrame;
+            nameFrame = { actor: this.actor(), pending: true };
+            try { return _onIO.apply(this, arguments) }
+            finally { nameFrame = previousFrame; }
+        };
+        Game_Actor.prototype.name = function () {
+            if (!nameFrame || !nameFrame.pending || nameFrame.actor !== this) return _actorName.apply(this, arguments);
+            nameFrame.pending = false;
+            return TranslationManager.fetchRawData(() => _actorName.apply(this, arguments));
+        };
+        Scene_Equip._jtTrb_EquipSoundPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -13465,6 +13495,16 @@
     //1.03
     //MV/MZ
     //same as above
+
+    //Trb_TextColor.js
+    //1.10
+    //MZ
+    //don think anyone d use v[] to call a color option
+
+    //PromptlyPopup.js
+    //1.10
+    //MV
+    //possible retrans
 
     //#endregion
 
@@ -13806,6 +13846,7 @@
         patch_Ayatam_HighQualityQuestSystem();
         patch_Ayatam_SceneCustom();
         patch_RX_T_ActionDelayTPB();
+        patch_Trb_EquipSound();
     };
     //#endregion
 
