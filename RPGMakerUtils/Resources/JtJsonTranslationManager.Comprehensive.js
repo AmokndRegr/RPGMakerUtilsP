@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.26.10.5 Ayatam plugins limited support
+ * @patch ver 0.27.10.1 TYPE74RX-T(RX_T) plugins primary support
+ *        ver 0.26.10.5 Ayatam plugins limited support
  *        ver 0.25.05.1 gentlawk/BlueRedZone(BMSP) MV plugins primary support
  *        ver 0.24.05.1 Moooty(MT) MV plugins primary support
  *        ver 0.23.05.5 Yami Engine Delta/Dr.Yami(YED) MV plugins primary support
@@ -13225,6 +13226,22 @@
         Window_MmcStandardWindow._jtAyatam_SceneCustomPatched = true;
     }
 
+    //RX_T_ActionDelayTPB.js
+    //1.00
+    //MZ
+    function patch_RX_T_ActionDelayTPB() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof Window_BattleLog.prototype.rx_makeTPBDamageText !== 'function' ||
+            Window_BattleLog._jtRX_T_ActionDelayTPBPatched
+        ) return;
+        const _rx_MTPBDT = Window_BattleLog.prototype.rx_makeTPBDamageText;
+        Window_BattleLog.prototype.rx_makeTPBDamageText = function () {
+            return TranslationManager.fetchRawData(() => _rx_MTPBDT.apply(this, arguments));
+        };
+        Window_BattleLog._jtRX_T_ActionDelayTPBPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -13433,6 +13450,21 @@
     //Saba_Performance.js
     //MV
     //rlly limited use case
+
+    //RX_T_Erase_SV_Name.js
+    //1.01
+    //MV/MZ
+    //don seem to be an userspace plugin
+
+    //RX_T_AbsorbsDamage.js
+    //1.11
+    //MV/MZ
+    //little retrans, discard
+
+    //RX_T_VoidsDamage.js
+    //1.03
+    //MV/MZ
+    //same as above
 
     //#endregion
 
@@ -13773,6 +13805,7 @@
         patch_Ayatam_ExtractAlchemySystem();
         patch_Ayatam_HighQualityQuestSystem();
         patch_Ayatam_SceneCustom();
+        patch_RX_T_ActionDelayTPB();
     };
     //#endregion
 
