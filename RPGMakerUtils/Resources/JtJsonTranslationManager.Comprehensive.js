@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.30.10.2 Tsuno Ozumi/尾角 つの(Vitsuno) plugins primary support
+ * @patch ver 0.31.05.2 Kamesoft(KMS) MV plugins primary support
+ *        ver 0.30.10.2 Tsuno Ozumi/尾角 つの(Vitsuno) plugins primary support
  *        ver 0.29.05.1 kuina games/蔦森くいな MV plugins primary support
  *        ver 0.28.10.1 Torobo(trb) plugins limited support
  *        ver 0.27.10.1 TYPE74RX-T(RX_T) plugins primary support
@@ -13350,6 +13351,54 @@
         Window_Message._jtVitsuno_MessageLayoutPatched = true;
     }
 
+    //KMS_NonAntiAliasedText.js
+    //v0.1.1α
+    //MV
+    //load sequence?
+    function patch_KMS_NonAntiAliasedText() {
+        if (
+            typeof KMS === 'undefined' ||
+            !KMS.imported ||
+            !KMS.imported.NonAntiAliasedText ||
+            Bitmap._jtKMS_NonAntiAliasedTextPatched
+        ) return;
+        ['drawTextNaa0', 'drawTextNaa1', 'drawTextNaa2'].forEach(name => {
+            const ori = Bitmap.prototype[name];
+            if (typeof ori !== 'function') return;
+            Bitmap.prototype[name] = function (text, x, y, maxWidth, lineHeight, align) {
+                if (typeof text !== 'string' || maxWidth <= 0 || lineHeight <= 0 || TranslationManager.isRawData() || TranslationManager._translationDisableDepth > 0 || TranslationManager._translatedSkipDepth > 0) {
+                    return ori.apply(this, arguments);
+                }
+                arguments[0] = TranslationManager.translate(text);
+                return TranslationManager.skipPluginTrans(() => ori.apply(this, arguments));
+            };
+            if (Bitmap.prototype.drawTextNaa === ori) Bitmap.prototype.drawTextNaa = Bitmap.prototype[name];
+            if (Bitmap.prototype.drawText === ori) Bitmap.prototype.drawText = Bitmap.prototype[name];
+        });
+        Bitmap._jtKMS_NonAntiAliasedTextPatched = true;
+    }
+
+    //KMS_SaveWithSnap.js
+    //0.1.0
+    //MV
+    function patch_KMS_SaveWithSnap() {
+        if (
+            typeof KMS === 'undefined' ||
+            !KMS.imported ||
+            !KMS.imported.SaveWithSnap ||
+            DataManager._jtKMS_SaveWithSnapPatched
+        ) return;
+        const _isTGF = DataManager.isThisGameFile;
+        DataManager.isThisGameFile = function () {
+            return TranslationManager.fetchRawData(() => _isTGF.apply(this, arguments));
+        };
+        const _drawFI = Window_SavefileList.prototype.drawFileId;
+        Window_SavefileList.prototype.drawFileId = function () {
+            return TranslationManager.skipPluginTrans(() => _drawFI.apply(this, arguments));
+        };
+        DataManager._jtKMS_SaveWithSnapPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -13583,6 +13632,16 @@
     //1.10
     //MV
     //possible retrans
+
+    //KMS_AbilityOrb.js
+    //0.2.0
+    //MV
+    //retrans, 2 complicated to patch
+
+    //KMS_DebugUtil.js
+    //0.1.1
+    //MV
+    //name tells it ig
 
     //#endregion
 
@@ -13928,6 +13987,8 @@
         patch_EventInformation();
         patch_Vitsuno_CommonSave();
         patch_Vitsuno_MessageLayout();
+        patch_KMS_NonAntiAliasedText();
+        patch_KMS_SaveWithSnap();
     };
     //#endregion
 
