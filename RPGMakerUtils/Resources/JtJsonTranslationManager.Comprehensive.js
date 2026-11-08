@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.29.05.1 kuina games/蔦森くいな MV plugins primary support
+ * @patch ver 0.30.10.2 Tsuno Ozumi/尾角 つの(Vitsuno) plugins primary support
+ *        ver 0.29.05.1 kuina games/蔦森くいな MV plugins primary support
  *        ver 0.28.10.1 Torobo(trb) plugins limited support
  *        ver 0.27.10.1 TYPE74RX-T(RX_T) plugins primary support
  *        ver 0.26.10.5 Ayatam plugins limited support
@@ -37,7 +38,7 @@
  *          4. SimpleMsgSideViewMZ related override
  *          5. enemy name in battle retrans? [Window_BattleEnemy.prototype, 'drawItem']/[Window_Help.prototype, 'drawBattler']/[Window_EnemyVisualSelect.prototype, 'updateWindowSize']/[Window_EnemyVisualSelect.prototype, 'refresh']
  * @known compatible plugins
- *  しおいぬ/co_inu(PD); sanshiro(SAN)
+ *  しおいぬ/co_inu(PD); sanshiro(SAN); 坂本昌一郎/Shoichiro Sakamoto/sound sepher(SSEP)
  *
  * @help
  * This plugin loads a 'translations.json' file from the 'www' folder and uses it to translate various text strings in the game.
@@ -13292,6 +13293,63 @@
         _PD_EventInfomation._jtEventInformationPatched = true;
     }
 
+    //Vitsuno_CommonSave.js
+    //1.00
+    //MV
+    function patch_Vitsuno_CommonSave() {
+        if (
+            typeof CommonDataManager === 'undefined' ||
+            typeof CommonDataManager.saveContents !== 'function' ||
+            CommonDataManager._jtVitsuno_CommonSavePatched
+        ) return;
+        const _saveC = CommonDataManager.saveContents;
+        CommonDataManager.saveContents = function () {
+            return TranslationManager.fetchRawData(() => _saveC.apply(this, arguments));
+        };
+        CommonDataManager._jtVitsuno_CommonSavePatched = true;
+    }
+
+    //Vitsuno_MessageLayout.js
+    //1.80
+    //MV
+    //ASSUME direct name inputs in <name:...>
+    function patch_Vitsuno_MessageLayout() {
+        if (
+            typeof Vitsuno === 'undefined' ||
+            !Vitsuno.Window_MessageName ||
+            typeof Window_Message.prototype.loadMessageName !== 'function' ||
+            Window_Message._jtVitsuno_MessageLayoutPatched
+        ) return;
+        let msgDepth = 0;
+        const _translate = TranslationManager.translate;
+        TranslationManager.translate = function (text, spaces, times, cache, mask) {
+            if (msgDepth > 0 && typeof text === 'string') {
+                const ranges = normalizeMask(mask, text.length);
+                const regexp = /<name:(.+?)>/g;
+                let match;
+                while ((match = regexp.exec(text))) ranges.push([match.index, regexp.lastIndex]);
+                mask = ranges;
+            }
+            return _translate.call(this, text, spaces, times, cache, mask);
+        };
+        const _CEC = Window_Message.prototype.convertEscapeCharacters;
+        Window_Message.prototype.convertEscapeCharacters = function () {
+            msgDepth++;
+            try { return _CEC.apply(this, arguments); }
+            finally { msgDepth--; }
+        };
+        const _drawT = Vitsuno.Window_MessageName.prototype.drawText;
+        Vitsuno.Window_MessageName.prototype.drawText = function (text) {
+            //isnt this a display only func tho
+            if (typeof text !== 'string' || TranslationManager.isRawData() || TranslationManager._translationDisableDepth > 0 || TranslationManager._translatedSkipDepth > 0) {
+                return _drawT.apply(this, arguments);
+            }
+            arguments[0] = TranslationManager.translate(text);
+            return TranslationManager.skipPluginTrans(() => _drawT.apply(this, arguments));
+        };
+        Window_Message._jtVitsuno_MessageLayoutPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -13868,6 +13926,8 @@
         patch_RX_T_ActionDelayTPB();
         patch_Trb_EquipSound();
         patch_EventInformation();
+        patch_Vitsuno_CommonSave();
+        patch_Vitsuno_MessageLayout();
     };
     //#endregion
 
