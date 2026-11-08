@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.25.05.1 gentlawk/BlueRedZone(BMSP) MV plugins primary support
+ * @patch ver 0.26.10.5 Ayatam plugins limited support
+ *        ver 0.25.05.1 gentlawk/BlueRedZone(BMSP) MV plugins primary support
  *        ver 0.24.05.1 Moooty(MT) MV plugins primary support
  *        ver 0.23.05.5 Yami Engine Delta/Dr.Yami(YED) MV plugins primary support
  *        ver 0.22.05.2 Sabakan03(Saba) MV plugins primary support
@@ -13142,6 +13143,88 @@
         BMSP._jtBMSP_EventBeforeActionPatched = true;
     }
 
+    //Ayatam_ExtractAlchemySystem.js
+    //1.12
+    //MV/MZ
+    function patch_Ayatam_ExtractAlchemySystem() {
+        if (
+            typeof Imported === 'undefined' ||
+            !Imported.ExtractAlchemySystem ||
+            typeof Window_RecipeData === 'undefined' ||
+            typeof Window_MapExtraction === 'undefined' ||
+            Imported._jtAyatam_ExtractAlchemySystemPatched
+        ) return;
+        function _multiWrapRaw(prototype, methods) {
+            methods.forEach(method => {
+                const ori = prototype[method];
+                if (typeof ori !== 'function') return;
+                prototype[method] = function () {
+                    return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+                };
+            });
+        };
+        _multiWrapRaw(Window_RecipeData.prototype, ['drawCreateRecipes', 'drawDisassemblyRecipes']);
+        _multiWrapRaw(Window_MapExtraction.prototype, ['drawHasGrowItemInfo', 'drawNoGrowItemInfo', 'drawLicenseFailer']);
+        Imported._jtAyatam_ExtractAlchemySystemPatched = true;
+    }
+
+    //Ayatam_HighQualityQuestSystem.js
+    //1.21
+    //MV/MZ
+    function patch_Ayatam_HighQualityQuestSystem() {
+        if (
+            typeof Window_QuestData === 'undefined' ||
+            typeof Window_QuestMapNavigation === 'undefined' ||
+            typeof Window_CheckQuestMustSub === 'undefined' ||
+            Window_QuestData._jtAyatam_HighQualityQuestSystemPatched
+        ) return;
+        const wrapRaw = function (fn) {
+            return function () {
+                return TranslationManager.fetchRawData(() => {
+                    return fn.apply(this, arguments);
+                })
+            }
+        };
+        Window_QuestData.prototype.drawItemName = wrapRaw(Window_QuestData.prototype.drawItemName);
+        Window_CheckQuestMustSub.prototype.drawSwitchInfo = wrapRaw(Window_CheckQuestMustSub.prototype.drawSwitchInfo);
+        Window_CheckQuestMustSub.prototype.drawVariablesInfo = wrapRaw(Window_CheckQuestMustSub.prototype.drawVariablesInfo);
+        Window_QuestData._jtAyatam_HighQualityQuestSystemPatched = true;
+    }
+
+    //Ayatam_SceneCustom.js
+    //0.02
+    //MV
+    function patch_Ayatam_SceneCustom() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof Window_MmcStandardWindow === 'undefined' ||
+            Window_MmcStandardWindow._jtAyatam_SceneCustomPatched
+        ) return;
+        [
+            'mmcDrawActorSrParam',
+            'mmcDrawActorDebuffParam',
+            'displayCurrentState',
+            'displayAddedStates',
+            'displayRemovedStates'
+        ].forEach(method => {
+            const ori = Window_MmcStandardWindow.prototype[method];
+            if (typeof ori !== 'function') return;
+            Window_MmcStandardWindow.prototype[method] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        });
+        if (typeof Window_MmcStandardWindow.prototype.displayAction === 'function') {
+            const _displayA = Window_MmcStandardWindow.prototype.displayAction;
+            Window_MmcStandardWindow.prototype.displayAction = function (subject, item) {
+                if (DataManager.isSkill(item)) {
+                    return TranslationManager.fetchRawData(() => _displayA.apply(this, arguments));
+                }
+                return _displayA.apply(this, arguments);
+            };
+        }
+        Window_MmcStandardWindow._jtAyatam_SceneCustomPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -13687,6 +13770,9 @@
         patch_YED_SkillShop();
         patch_MTSubstitute();
         patch_BMSP_EventBeforeAction();
+        patch_Ayatam_ExtractAlchemySystem();
+        patch_Ayatam_HighQualityQuestSystem();
+        patch_Ayatam_SceneCustom();
     };
     //#endregion
 
