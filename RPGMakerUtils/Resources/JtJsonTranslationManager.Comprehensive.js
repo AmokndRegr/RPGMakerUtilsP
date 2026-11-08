@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.31.05.2 Kamesoft(KMS) MV plugins primary support
+ * @patch ver 0.32.05.1 Nyatama(NYA) MV plugins primary support
+ *        ver 0.31.05.2 Kamesoft(KMS) MV plugins primary support
  *        ver 0.30.10.2 Tsuno Ozumi/尾角 つの(Vitsuno) plugins primary support
  *        ver 0.29.05.1 kuina games/蔦森くいな MV plugins primary support
  *        ver 0.28.10.1 Torobo(trb) plugins limited support
@@ -13399,6 +13400,34 @@
         DataManager._jtKMS_SaveWithSnapPatched = true;
     }
 
+    //NYA_MillSecTimer.js
+    //1.4.0
+    //MV
+    function patch_NYA_MillSecTimer() {
+        if (typeof Game_Timer.prototype.millseconds !== 'function' ||
+            typeof Game_Timer.prototype.addFrames !== 'function' ||
+            typeof Game_Timer.prototype.subFrames !== 'function' ||
+            Game_Interpreter._jtNYA_MillSecTimerPatched
+        ) return;
+        const _cmd111 = Game_Interpreter.prototype.command111;
+        Game_Interpreter.prototype.command111 = function () {
+            if (this._params && (
+                (this._params[0] === 4 && this._params[2] === 1) || this._params[0] === 12
+            )) {
+                return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _cmd111.apply(this, arguments)));
+            }
+            return _cmd111.apply(this, arguments);
+        };
+        const _pluginC = Game_Interpreter.prototype.pluginCommand;
+        Game_Interpreter.prototype.pluginCommand = function (command, args) {
+            if (command === 'NYA_MillSecTimer' && args && String(args[0]).toUpperCase() === 'TITLENAME') {
+                return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _pluginC.apply(this, arguments)));
+            }
+            return _pluginC.apply(this, arguments);
+        };
+        Game_Interpreter._jtNYA_MillSecTimerPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -13989,6 +14018,7 @@
         patch_Vitsuno_MessageLayout();
         patch_KMS_NonAntiAliasedText();
         patch_KMS_SaveWithSnap();
+        patch_NYA_MillSecTimer();
     };
     //#endregion
 
