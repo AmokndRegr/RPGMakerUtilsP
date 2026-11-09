@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.32.05.1 Nyatama(NYA) MV plugins primary support
+ * @patch ver 0.33.10.7 cirtus/シトラス(CTRS) plugins primary support
+ *        ver 0.32.05.1 Nyatama/にゃたま(NYA) MV plugins primary support
  *        ver 0.31.05.2 Kamesoft(KMS) MV plugins primary support
  *        ver 0.30.10.2 Tsuno Ozumi/尾角 つの(Vitsuno) plugins primary support
  *        ver 0.29.05.1 kuina games/蔦森くいな MV plugins primary support
@@ -40,7 +41,8 @@
  *          4. SimpleMsgSideViewMZ related override
  *          5. enemy name in battle retrans? [Window_BattleEnemy.prototype, 'drawItem']/[Window_Help.prototype, 'drawBattler']/[Window_EnemyVisualSelect.prototype, 'updateWindowSize']/[Window_EnemyVisualSelect.prototype, 'refresh']
  * @known compatible plugins
- *  しおいぬ/co_inu(PD); sanshiro(SAN); 坂本昌一郎/Shoichiro Sakamoto/sound sepher(SSEP)
+ *  しおいぬ/co_inu(PD); sanshiro(SAN); 坂本昌一郎/Shoichiro Sakamoto/sound sepher(SSEP);
+ *  さうと/shirakamisauto
  *
  * @help
  * This plugin loads a 'translations.json' file from the 'www' folder and uses it to translate various text strings in the game.
@@ -13428,6 +13430,146 @@
         Game_Interpreter._jtNYA_MillSecTimerPatched = true;
     }
 
+    //CTRS_EnemyParamChange.js
+    //MV
+    function patch_CTRS_EnemyParamChange() {
+        if (
+            typeof Game_Interpreter.prototype.enemyParamControl !== 'function' ||
+            Game_Interpreter._jtCTRS_EnemyParamChangePatched
+        ) return;
+        const _enemyPC = Game_Interpreter.prototype.enemyParamControl;
+        Game_Interpreter.prototype.enemyParamControl = function () {
+            return TranslationManager.fetchRawData(() => _enemyPC.apply(this, arguments));
+        };
+        Game_Interpreter._jtCTRS_EnemyParamChangePatched = true;
+    }
+
+    //CTRS_addFleeCommand.js
+    //2018/2/20
+    //MV
+    function patch_CTRS_addFleeCommand() {
+        if (
+            typeof Game_System.prototype.onBattleflee !== 'function' ||
+            typeof Game_System.prototype.fleeCount !== 'function' ||
+            Game_System._jtCTRS_addFleeCommandPatched
+        ) return;
+        const _makeCL = Window_PartyCommand.prototype.makeCommandList;
+        Window_PartyCommand.prototype.makeCommandList = function () {
+            return TranslationManager.fetchRawData(() => _makeCL.apply(this, arguments));
+        };
+        const _commandE = Scene_Battle.prototype.commandEscape;
+        Scene_Battle.prototype.commandEscape = function () {
+            if (arguments[0] !== true) return _commandE.apply(this, arguments);
+            return TranslationManager.fetchRawData(() => _commandE.apply(this, arguments));
+        };
+        Game_System._jtCTRS_addFleeCommandPatched = true;
+    }
+
+    //CTRS_BraveSystem.js
+    //MV
+    //retrans discard
+    function patch_CTRS_BraveSystem() {
+        if (
+            typeof Game_Action.prototype.braveFormula !== 'function' ||
+            typeof Window_BattleLog.prototype.displayMpDamage !== 'function' ||
+            typeof Game_Action.prototype.executeMpDamage !== 'function' ||
+            Game_Action._jtCTRS_BraveSystemPatched
+        ) return;
+        const _braveF = Game_Action.prototype.braveFormula;
+        Game_Action.prototype.braveFormula = function () {
+            return TranslationManager.fetchRawData(() => _braveF.apply(this, arguments));
+        };
+        Game_Action._jtCTRS_BraveSystemPatched = true;
+    }
+
+    //CTRS_SkillMessageTemplate.js
+    //MV
+    function patch_CTRS_SkillMessageTemplate() {
+        if (
+            PluginManager._scripts.indexOf('CTRS_SkillMessageTemplate') < 0 ||
+            Window_BattleLog._jtCTRS_SkillMessageTemplatePatched
+        ) return;
+        const _displayA = Window_BattleLog.prototype.displayAction;
+        Window_BattleLog.prototype.displayAction = function (subject, item) {
+            if (!DataManager.isSkill(item)) return _displayA.apply(this, arguments);
+            return TranslationManager.fetchRawData(() => _displayA.apply(this, arguments));
+        };
+        Window_BattleLog._jtCTRS_SkillMessageTemplatePatched = true;
+    }
+
+    //stealSkillVer5.js
+    //MV
+    function patch_stealSkillVer5() {
+        if (
+            typeof Game_Action.prototype.stealApply !== 'function' ||
+            typeof Game_Enemy.prototype.stealItemKind !== 'function' ||
+            typeof Game_Enemy.prototype.stealItemPermil !== 'function' ||
+            Game_Action._jtstealSkillVer5Patched
+        ) return;
+        let stealApplyDepth = 0;
+        const _stealA = Game_Action.prototype.stealApply;
+        Game_Action.prototype.stealApply = function () {
+            stealApplyDepth++;
+            try { return TranslationManager.fetchRawData(() => _stealA.apply(this, arguments)); }
+            finally { stealApplyDepth--; }
+        };
+        const _addT = Window_BattleLog.prototype.addText;
+        Window_BattleLog.prototype.addText = function () {
+            if (stealApplyDepth === 0) return _addT.apply(this, arguments);
+            return TranslationManager.fetchTranslatedData(() => _addT.apply(this, arguments));
+        };
+        Game_Action._jtstealSkillVer5Patched = true;
+    }
+
+    //CTRS_MZ_ConditionShop.js
+    //MZ
+    function patch_CTRS_MZ_ConditionShop() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof PluginManager._commands['CTRS_MZ_ConditionShop:CONDITION_SHOP'] !== 'function' ||
+            PluginManager._jtCTRS_MZ_ConditionShopPatched
+        ) return;
+        const _conditionS = PluginManager._commands['CTRS_MZ_ConditionShop:CONDITION_SHOP'];
+        PluginManager._commands['CTRS_MZ_ConditionShop:CONDITION_SHOP'] = function () {
+            return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _conditionS.apply(this, arguments)));
+        };
+        PluginManager._jtCTRS_MZ_ConditionShopPatched = true;
+    }
+
+    //CTRS_MZ_GoldDropBattleEnd.js
+    //MZ
+    function patch_CTRS_MZ_GoldDropBattleEnd() {
+        const pluginName = 'CTRS_MZ_GoldDropBattleEnd';
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof BattleManager.displayDropGold !== 'function' ||
+            PluginManager._scripts.indexOf(pluginName) < 0 ||
+            BattleManager._jtCTRS_MZ_GoldDropBattleEndPatched
+        ) return;
+        const params = PluginManager.parameters(pluginName);
+        const dropMsg = params.dropGoldMeaasge;
+        const lostMsg = params.lostGoldMeaasge;
+        const _displayDG = BattleManager.displayDropGold;
+        function _addMsg(template, partyName, dropGold) {
+            const message = TranslationManager.translate(template).format(partyName, dropGold);
+            TranslationManager._translatedSet.add(message);
+            message.split('\n').forEach(line => {
+                TranslationManager._translatedSet.add(line);
+            });
+            $gameMessage.add(message);
+        };
+        BattleManager.displayDropGold = function () {
+            if (TranslationManager.isRawData() || TranslationManager._translationDisableDepth > 0 || TranslationManager._translatedSkipDepth > 0) {
+                return _displayDG.apply(this, arguments);
+            }
+            const dropGold = $gameParty.calcDropGold();
+            const partyName = TranslationManager.translate(TextManager.partyName).format(TranslationManager.translate($gameParty.leader().name()));
+            if (dropGold > 0) _addMsg(dropMsg, partyName, dropGold);
+            if (dropGold < 0) _addMsg(lostMsg, partyName, dropGold);
+        };
+        BattleManager._jtCTRS_MZ_GoldDropBattleEndPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -14019,6 +14161,13 @@
         patch_KMS_NonAntiAliasedText();
         patch_KMS_SaveWithSnap();
         patch_NYA_MillSecTimer();
+        patch_CTRS_EnemyParamChange();
+        patch_CTRS_addFleeCommand();
+        patch_CTRS_BraveSystem();
+        patch_CTRS_SkillMessageTemplate();
+        patch_stealSkillVer5();
+        patch_CTRS_MZ_ConditionShop();
+        patch_CTRS_MZ_GoldDropBattleEnd();
     };
     //#endregion
 
