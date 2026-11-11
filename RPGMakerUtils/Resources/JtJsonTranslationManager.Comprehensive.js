@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.33.10.7 cirtus/シトラス(CTRS) plugins primary support
+ * @patch ver 0.33.10.21 Sasuke KANNAZUKI/神無月サスケ plugins primary support
+ *        ver 0.33.10.7 cirtus/シトラス(CTRS) plugins primary support
  *        ver 0.32.05.1 Nyatama/にゃたま(NYA) MV plugins primary support
  *        ver 0.31.05.2 Kamesoft(KMS) MV plugins primary support
  *        ver 0.30.10.2 Tsuno Ozumi/尾角 つの(Vitsuno) plugins primary support
@@ -13570,6 +13571,513 @@
         BattleManager._jtCTRS_MZ_GoldDropBattleEndPatched = true;
     }
 
+    //111_InputForm.js
+    //2017 Sep 06
+    //MV
+    function patch_111_InputForm() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof HTMLElement.prototype.positionAdjust !== 'function' ||
+            Game_Interpreter._jt111_InputFormPatched
+        ) return;
+        const _pluginC = Game_Interpreter.prototype.pluginCommand;
+        Game_Interpreter.prototype.pluginCommand = function (command, args) {
+            if (command !== 'InputForm') return _pluginC.apply(this, arguments);
+            return TranslationManager.fetchRawData(() => _pluginC.apply(this, arguments));
+        };
+        Game_Interpreter._jt111_InputFormPatched = true;
+    }
+
+    //111_InputFormMZ.js
+    //1.1.0
+    //MZ
+    function patch_111_InputFormMZ() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof Game_Interpreter.prototype._performInput !== 'function' ||
+            Game_Interpreter._jt111_InputFormMZPatched
+        ) return;
+        const _performI = Game_Interpreter.prototype._performInput;
+        Game_Interpreter.prototype._performInput = function () {
+            return TranslationManager.fetchRawData(() => _performI.apply(this, arguments));
+        };
+        Game_Interpreter._jt111_InputFormMZPatched = true;
+    }
+
+    //AltSaveScreen.js
+    //MV
+    //vanilla plugins
+    function patch_AltSaveScreen() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            PluginManager._scripts.indexOf('AltSaveScreen') < 0 ||
+            Window_SavefileList._jtAltSaveScreenPatched
+        ) return;
+        const _isTGF = DataManager.isThisGameFile;
+        DataManager.isThisGameFile = function () {
+            return TranslationManager.fetchRawData(() => _isTGF.apply(this, arguments));
+        };
+        function protectFileId(target) {
+            if (!target || target._jtASSPatched || typeof target.drawFileId !== 'function') return;
+            const _drawFI = target.drawFileId;
+            target.drawFileId = function () {
+                return TranslationManager.skipPluginTrans(() => _drawFI.apply(this, arguments));
+            };
+        };
+        protectFileId(Window_SavefileList.prototype);
+        const _callUH = Window_SavefileList.prototype.callUpdateHelp;
+        Window_SavefileList.prototype.callUpdateHelp = function () {
+            const _statusWindow = this.statusWindow;
+            //don like it but cant do much
+            if (_statusWindow && _statusWindow.constructor && _statusWindow.constructor.name === 'Window_SavefileStatus') {
+                protectFileId(_statusWindow);
+            }
+            return _callUH.apply(this, arguments);
+        };
+        Window_SavefileList._jtAltSaveScreenPatched = true;
+    }
+
+    //BindVariableDisplay.js
+    //1.0.0
+    //MV
+    //1.1.0
+    //MZ
+    function patch_BindVariableDisplay() {
+        const prototype = Game_System.prototype;
+        if (typeof prototype.setVariableProperty !== 'function' ||
+            typeof prototype.resetVariableProperty !== 'function' ||
+            typeof prototype.resetVariableProperties !== 'function' ||
+            Game_System._jtBindVariableDisplayPatched
+        ) return;
+        [
+            'setVariableProperty',
+            'resetVariableProperty',
+            'resetVariableProperties'
+        ].forEach(method => {
+            const ori = prototype[method];
+            prototype[method] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        });
+        Game_System._jtBindVariableDisplayPatched = true;
+    }
+
+    //EnemyCallsAllyMV.js
+    //1.1.0
+    //MV
+    //EnemyCallsAlly.js
+    //1.2.0
+    //MZ
+    function patch_EnemyCallsAllyMV() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof Game_Enemy.prototype.calleeEnemyId !== 'function' ||
+            typeof Game_Enemy.prototype.callNewEnemy !== 'function' ||
+            typeof Window_BattleLog.prototype.displayCallAlly !== 'function' ||
+            Window_BattleLog._jtEnemyCallsAllyMVPatched
+        ) return;
+        const _displayCA = Window_BattleLog.prototype.displayCallAlly;
+        Window_BattleLog.prototype.displayCallAlly = function () {
+            return TranslationManager.fetchRawData(() => _displayCA.apply(this, arguments));
+        };
+        Window_BattleLog._jtEnemyCallsAllyMVPatched = true;
+    }
+
+    //HideShadowOnMap.js
+    //0.0.4
+    //MV
+    function patch_HideShadowOnMap() {
+        if (
+            typeof Game_Screen.prototype.initMaskAndPictIdList !== 'function' ||
+            typeof Sprite_Picture.prototype.isShadowPicture !== 'function' ||
+            Game_Interpreter._jtHideShadowOnMapPatched
+        ) return;
+        const _pluginC = Game_Interpreter.prototype.pluginCommand;
+        Game_Interpreter.prototype.pluginCommand = function (command, args) {
+            if (command === 'MapMask' && args && (args[0] === 'Set' || args[0] === 'set')) {
+                return TranslationManager.fetchRawData(() => _pluginC.apply(this, arguments));
+            }
+            return _pluginC.apply(this, arguments);
+        };
+        Game_Interpreter._jtHideShadowOnMapPatched = true;
+    }
+
+    //ItemCombination.js
+    //2023/Dec/22
+    //MV
+    function patch_ItemCombination() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof Game_Party.prototype.populateCraftingRecipes !== 'function' ||
+            Game_Party._jtItemCombinationPatched
+        ) return;
+
+        const _populateCR = Game_Party.prototype.populateCraftingRecipes;
+        Game_Party.prototype.populateCraftingRecipes = function () {
+            return TranslationManager.fetchRawData(() => _populateCR.apply(this, arguments));
+        };
+        const commands = new Set([
+            'itemComboLearn',
+            'itemComboForget',
+            'itemComboChanceChange'
+        ]);
+        const _pluginC = Game_Interpreter.prototype.pluginCommand;
+        Game_Interpreter.prototype.pluginCommand = function (command, args) {
+            if (commands.has(command)) {
+                return TranslationManager.fetchRawData(() => _pluginC.apply(this, arguments));
+            }
+            return _pluginC.apply(this, arguments);
+        };
+
+        const _patchedPrototypes = new WeakSet();
+        const _initialize = Window_Command.prototype.initialize;
+        Window_Command.prototype.initialize = function () {
+            const prototype = Object.getPrototypeOf(this);
+            const scene = SceneManager._scene;
+            const _isCraftingScene = scene && typeof scene.updateDetails === 'function' && typeof scene.onDetailsOk === 'function' && typeof scene.createCombineWindow === 'function';
+            const _isCraftingList = prototype && [
+                'numVisibleRows',
+                'addOriginalCommands',
+                'isCurrentItemEnabled',
+                'selectLast',
+                'makeCommandList',
+                'processOk'
+            ].every(name => Object.prototype.hasOwnProperty.call(prototype, name) && typeof prototype[name] === 'function');
+            if (_isCraftingScene && _isCraftingList && !_patchedPrototypes.has(prototype)) {
+                const _addOC = prototype.addOriginalCommands;
+                prototype.addOriginalCommands = function () {
+                    return TranslationManager.fetchRawData(() => _addOC.apply(this, arguments));
+                };
+                _patchedPrototypes.add(prototype);
+            }
+            return _initialize.apply(this, arguments);
+        };
+        Game_Party._jtItemCombinationPatched = true;
+    }
+
+    //NumbStates.js
+    //1.1.0
+    //MV
+    function patch_NumbStates() {
+        if (
+            typeof Window_BattleLog.prototype.displayNumbOccur !== 'function' ||
+            Window_BattleLog._jtNumbStatePatched
+        ) return;
+        const _displayNO = Window_BattleLog.prototype.displayNumbOccur;
+        Window_BattleLog.prototype.displayNumbOccur = function () {
+            return TranslationManager.fetchRawData(() => _displayNO.apply(this, arguments));
+        };
+        Window_BattleLog._jtNumbStatePatched = true;
+    }
+
+    //PassiveAutoBuff.js
+    //MV
+    //1.0.0
+    //MZ
+    function patch_PassiveAutoBuff() {
+        if (
+            typeof Window_BattleLog.prototype.displayAutoBuff !== 'function' ||
+            typeof Window_BattleLog.prototype.displayAutoState !== 'function' ||
+            Window_BattleLog._jtPassiveAutoBuffPatched
+        ) return;
+        const _displayAB = Window_BattleLog.prototype.displayAutoBuff;
+        const _displayAS = Window_BattleLog.prototype.displayAutoState;
+        Window_BattleLog.prototype.displayAutoBuff = function () {
+            return TranslationManager.fetchRawData(() => _displayAB.apply(this, arguments));
+        };
+        Window_BattleLog.prototype.displayAutoState = function () {
+            return TranslationManager.fetchRawData(() => _displayAS.apply(this, arguments));
+        };
+        Window_BattleLog._jtPassiveAutoBuffPatched = true;
+    }
+
+    //ShowIncredibleActions.js
+    //2024.April.23
+    //MV
+    function patch_ShowIncredibleActions() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof Scene_Battle.prototype.createNumActionsWindow !== 'function' ||
+            typeof Scene_Battle.prototype.createNumberOfActions !== 'function' ||
+            typeof Scene_Battle.prototype.refreshShowingIncredibleActions !== 'function' ||
+            Scene_Battle._jtShowIncredibleActionsPatched
+        ) return;
+        const _createNAW = Scene_Battle.prototype.createNumActionsWindow;
+        Scene_Battle.prototype.createNumActionsWindow = function () {
+            const result = _createNAW.apply(this, arguments);
+            const numActionWindow = this._window_numActions;
+            if (!numActionWindow || numActionWindow._jtSIAPatched || typeof numActionWindow.drawNumAction !== 'function') return result;
+            const _drawNA = numActionWindow.drawNumAction;
+            numActionWindow.drawNumAction = function (name, numActions) {
+                if (name != null && numActions != null && !TranslationManager.isRawData() && TranslationManager._translationDisableDepth === 0 && TranslationManager._translatedSkipDepth === 0) {
+                    const actor = BattleManager.actor();
+                    if (actor && name === actor._name) name = TranslationManager.fetchRawData(() => actor._name);
+                }
+                return _drawNA.call(this, name, numActions);
+            };
+            numActionWindow._jtSIAPatched = true;
+            return result;
+        };
+        Scene_Battle._jtShowIncredibleActionsPatched = true;
+    }
+
+    //ShowIncredibleActionsMZ.js
+    //1.1.0
+    //MZ
+    function patch_ShowIncredibleActionsMZ() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof Scene_Battle.prototype.createNumActionsWindow !== 'function' ||
+            typeof Scene_Battle.prototype.updateIncredibleActions !== 'function' ||
+            Scene_Base._jtShowIncredibleActionsMZPatched
+        ) return;
+        const _createNAW = Scene_Battle.prototype.createNumActionsWindow;
+        Scene_Battle.prototype.createNumActionsWindow = function () {
+            const result = _createNAW.apply(this, arguments);
+            const actionWindow = this._window_numActions;
+            if (!actionWindow || actionWindow._jtSIAMZPatched || typeof actionWindow.drawNumAction !== 'function') return result;
+            let drawingRaw = false;
+            const _drawNA = actionWindow.drawNumAction;
+            const _CEC = actionWindow.convertEscapeCharacters;
+            actionWindow.drawNumAction = function (actor) {
+                if (!actor || TranslationManager.isRawData() || TranslationManager._translationDisableDepth > 0 || TranslationManager._translatedSkipDepth > 0) {
+                    return _drawNA.apply(this, arguments);
+                }
+                drawingRaw = true;
+                try { return TranslationManager.fetchRawData(() => _drawNA.apply(this, arguments)); }
+                finally { drawingRaw = false; }
+            };
+            actionWindow.convertEscapeCharacters = function () {
+                if (drawingRaw && TranslationManager._rawDataDepth === 1) {
+                    return TranslationManager.fetchTranslatedData(() => _CEC.apply(this, arguments));
+                }
+                return _CEC.apply(this, arguments);
+            };
+            actionWindow._jtSIAMZPatched = true;
+            return result;
+        };
+        Scene_Base._jtShowIncredibleActionsMZPatched = true;
+    }
+
+    //SpecialExhaustSkill.js
+    //1.3
+    //MV
+    //1.5.0
+    //MZ
+    function patch_SpecialExhaustSkill() {
+        if (
+            typeof Game_Action.prototype.processExhaustHP !== 'function' ||
+            typeof Game_Action.prototype.processExhaustMP !== 'function' ||
+            BattleManager._jtSpecialExhaustSkillPatched
+        ) return;
+        const _endA = BattleManager.endAction;
+        BattleManager.endAction = function () {
+            const item = this._action && this._action.item();
+            const type = item && item.meta && item.meta.skillSpType;
+            if (type !== 'exhaustHp' && type !== 'exhaustMp' && type !== 'exhaustHpMp') return _endA.apply(this, arguments);
+            return TranslationManager.fetchRawData(() => _endA.apply(this, arguments));
+        };
+        BattleManager._jtSpecialExhaustSkillPatched = true;
+    }
+
+    //TouchInputDispatcher.js
+    //MV
+    function patch_TouchInputDispatcher() {
+        if (
+            typeof Game_System.prototype.setCoord !== 'function' ||
+            typeof Game_System.prototype.setCommon !== 'function' ||
+            typeof Game_Interpreter.prototype.setInterlockSwitch !== 'function' ||
+            TouchInput._jtTouchInputDispatcherPatched
+        ) return;
+        [
+            Game_Interpreter.prototype,
+            Game_CharacterBase.prototype
+        ].forEach(prototype => {
+            const ori = prototype.setInterlockSwitch;
+            if (typeof ori !== 'function') return;
+            prototype.setInterlockSwitch = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        });
+        [
+            'update',
+            '_onTrigger',
+            '_onRelease',
+            '_onMove'
+        ].forEach(method => {
+            const ori = TouchInput[method];
+            TouchInput[method] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        });
+        TouchInput._jtTouchInputDispatcherPatched = true;
+    }
+
+    //AltMenuScreen2MZ.js
+    //1.7.0
+    //MZ
+    function patch_AltMenuScreen2MZ() {
+        if (
+            !PluginManager._scripts.some(name => String(name).toLowerCase() === 'altmenuscreen2mz') ||
+            typeof Window_StatusBase.prototype.drawExpToNext !== 'function' ||
+            Window_StatusBase._jtAltMenuScreen2MZPatched
+        ) return;
+        const _drawETN = Window_StatusBase.prototype.drawExpToNext;
+        Window_StatusBase.prototype.drawExpToNext = function () {
+            return TranslationManager.fetchRawData(() => _drawETN.apply(this, arguments));
+        };
+        Window_StatusBase._jtAltMenuScreen2MZPatched = true;
+    }
+
+    //AutoReviveState.js
+    //1.0.0
+    //MZ
+    function patch_AutoReviveState() {
+        if (
+            typeof Window_BattleLog.prototype.performAutoRevive !== 'function' ||
+            typeof Game_Actor.prototype.hasAutoReviveStates !== 'function' ||
+            typeof Game_Actor.prototype.setAutoRevive !== 'function' ||
+            Window_BattleLog._jtAutoReviveStatePatched
+        ) return;
+        const _performAR = Window_BattleLog.prototype.performAutoRevive;
+        Window_BattleLog.prototype.performAutoRevive = function () {
+            return TranslationManager.fetchRawData(() => _performAR.apply(this, arguments));
+        };
+        Window_BattleLog._jtAutoReviveStatePatched = true;
+    }
+
+    //CounterByAddingState.js
+    //1.1.0
+    //MZ
+    function patch_CounterByAddingState() {
+        if (
+            typeof Window_BattleLog.prototype.displayCntStates !== 'function' ||
+            Window_BattleLog._jtCounterByAddingStatePatched
+        ) return;
+        const _displayCS = Window_BattleLog.prototype.displayCntStates;
+        Window_BattleLog.prototype.displayCntStates = function () {
+            return TranslationManager.fetchRawData(() => _displayCS.apply(this, arguments));
+        };
+        Window_BattleLog._jtCounterByAddingStatePatched = true;
+    }
+
+    //KeepHp1ByGuts.js
+    //1.3.1
+    //MZ
+    function patch_KeepHp1ByGuts() {
+        if (
+            typeof Window_BattleLog.prototype.displayGuts !== 'function' ||
+            Window_BattleLog._jtKeepHp1ByGutsPatched
+        ) return;
+        const _displayG = Window_BattleLog.prototype.displayGuts;
+        Window_BattleLog.prototype.displayGuts = function () {
+            return TranslationManager.fetchRawData(() => _displayG.apply(this, arguments));
+        };
+        Window_BattleLog._jtKeepHp1ByGutsPatched = true;
+    }
+
+    //ItemCombineScene.js
+    //1.0.1
+    //MZ
+    function patch_ItemCombineScene() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            PluginManager._scripts.indexOf('ItemCombineScene') < 0 ||
+            Scene_Base._jtItemCombineScenePatched
+        ) return;
+        const _addW = Scene_Base.prototype.addWindow;
+        Scene_Base.prototype.addWindow = function (windowObject) {
+            if (typeof this.onMaterialOk === 'function' &&
+                typeof this.onCandidateOK === 'function' &&
+                typeof this.processAllWindows === 'function' &&
+                typeof this.createNavigationWindow === 'function' &&
+                windowObject &&
+                windowObject === this._navigationWindow &&
+                typeof windowObject.setPhase === 'function' &&
+                !windowObject._jtICSPatched
+            ) {
+                const _refresh = windowObject.refresh;
+                windowObject.refresh = function () {
+                    return TranslationManager.fetchRawData(() => _refresh.apply(this, arguments));
+                };
+                windowObject._jtICSPatched = true;
+            }
+            return _addW.apply(this, arguments);
+        };
+        Scene_Base._jtItemCombineScenePatched = true;
+    }
+
+    //MVStyleMenu.js
+    //1.0.0
+    //MZ
+    function patch_MVStyleMenu() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            !PluginManager._scripts.some(name => String(name).toLowerCase() === 'mvstylemenu') ||
+            typeof Window_StatusBase.prototype.drawExpToNext !== 'function' ||
+            typeof Window_Base.prototype.drawCurrentAndMaxMV !== 'function' ||
+            Window_Base._jtMVStyleMenuPatched
+        ) return;
+        const _drawETN = Window_StatusBase.prototype.drawExpToNext;
+        Window_StatusBase.prototype.drawExpToNext = function () {
+            return TranslationManager.fetchRawData(() => _drawETN.apply(this, arguments));
+        };
+        const _drawCAMM = Window_Base.prototype.drawCurrentAndMaxMV;
+        Window_Base.prototype.drawCurrentAndMaxMV = function () {
+            return TranslationManager.fetchRawData(() => _drawCAMM.apply(this, arguments));
+        };
+        Window_Base._jtMVStyleMenuPatched = true;
+    }
+
+    //TMGoldLevelUpMZ.js
+    //1.0.0
+    //MZ
+    function patch_TMGoldLevelUpMZ() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            PluginManager._scripts.indexOf('TMGoldLevelUpMZ') < 0 ||
+            typeof Window_Status.prototype.drawExpInfo !== 'function' ||
+            Window_Status._jtTMGoldLevelUpMZPatched
+        ) return;
+        const _drawEI = Window_Status.prototype.drawExpInfo;
+        Window_Status.prototype.drawExpInfo = function () {
+            TranslationManager.pushConvertedText(TextManager.expNext.format(TextManager.level));
+            return _drawEI.apply(this, arguments);
+        };
+        Window_Status._jtTMGoldLevelUpMZPatched = true;
+    }
+
+    //TribeScope.js
+    //1.2.0
+    //MZ
+    function patch_TribeScope() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof Game_Action.prototype.isForTribe !== 'function' ||
+            typeof Game_Unit.prototype.aliveMembersInTribe !== 'function' ||
+            typeof Scene_Battle.prototype.createTribeWindow !== 'function' ||
+            Scene_Battle._jtTribeScopePatched
+        ) return;
+        const wrappedWindows = new WeakSet();
+        const _createTW = Scene_Battle.prototype.createTribeWindow;
+        Scene_Battle.prototype.createTribeWindow = function () {
+            const _initialize = Window_BattleEnemy.prototype.initialize;
+            Window_BattleEnemy.prototype.initialize = function () {
+                if (!wrappedWindows.has(this)) {
+                    const _drawI = this.drawItem;
+                    this.drawItem = function () {
+                        return TranslationManager.skipPluginTrans(() => _drawI.apply(this, arguments));
+                    };
+                    wrappedWindows.add(this);
+                }
+                return _initialize.apply(this, arguments);
+            };
+            try { return _createTW.apply(this, arguments); }
+            finally { Window_BattleEnemy.prototype.initialize = _initialize; }
+        };
+        Scene_Battle._jtTribeScopePatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -13813,6 +14321,25 @@
     //0.1.1
     //MV
     //name tells it ig
+
+    //DisplayLevelUpWithIcon.js
+    //MV
+    //too complicated for retrans patch
+
+    //TinyGetInfoWnd.js
+    //1.1.3
+    //MV
+    //complicated for retrans
+
+    //BattleVoiceMZ.js
+    //2.3.0
+    //MZ
+    //same as above
+
+    //SetMpNameForEachActor.js
+    //1.0.0
+    //MZ
+    //same as above
 
     //#endregion
 
@@ -14168,6 +14695,27 @@
         patch_stealSkillVer5();
         patch_CTRS_MZ_ConditionShop();
         patch_CTRS_MZ_GoldDropBattleEnd();
+        patch_111_InputForm();
+        patch_111_InputFormMZ();
+        patch_AltSaveScreen();
+        patch_BindVariableDisplay();
+        patch_EnemyCallsAllyMV();
+        patch_HideShadowOnMap();
+        patch_ItemCombination();
+        patch_NumbStates();
+        patch_PassiveAutoBuff();
+        patch_ShowIncredibleActions();
+        patch_ShowIncredibleActionsMZ();
+        patch_SpecialExhaustSkill();
+        patch_TouchInputDispatcher();
+        patch_AltMenuScreen2MZ();
+        patch_AutoReviveState();
+        patch_CounterByAddingState();
+        patch_KeepHp1ByGuts();
+        patch_ItemCombineScene();
+        patch_MVStyleMenu();
+        patch_TMGoldLevelUpMZ();
+        patch_TribeScope();
     };
     //#endregion
 
