@@ -16,7 +16,7 @@
  *        ver 0.23.05.5 Yami Engine Delta/Dr.Yami(YED) MV plugins primary support
  *        ver 0.22.05.2 Sabakan03(Saba) MV plugins primary support
  *        ver 0.21.05.5 Mr.H/イロスマRPG製作委員会(IRPP) MV plugins primary support
- *        ver 0.20.10.2 mattuup(MAT) plugins primary support
+ *        ver 0.20.10.2 mattuup/まっつＵＰ(MAT) plugins primary support
  *        ver 0.19.05.24 Yana MV plugins support
  *        ver 0.18.05.1 krmbn0576/くらむぼん plugins primary support
  *        ver 0.17.10.14 SomeRanDev(SRD) plugins primary support
@@ -33,7 +33,7 @@
  *        ver 0.6.05.17 YEP MV plugins support
  *        ver 0.5.05.5 tomoaky(TM) MV plugins support
  *        ver 0.4.10.11 MOG plugins primary support
- *        ver 0.3.10.2 MKR plugins primary support
+ *        ver 0.3.10.2 マンカインド/mankindGames(MKR) plugins primary support
  *        ver 0.2.10.5 munokura(MNKR) plugins primary support
  *        ver 0.1.10.0 triacontane plugins primary support
  * @memo    1. Game_Message.newPage rarely used, discard.
@@ -14078,6 +14078,26 @@
         Scene_Battle._jtTribeScopePatched = true;
     }
 
+    //EnemyBook.js
+    //MV
+    function patch_EnemyBook() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            PluginManager._scripts.indexOf('EnemyBook') < 0 ||
+            Window_Base._jtEnemyBookPatched
+        ) return;
+        const _textW = Window_Base.prototype.textWidth;
+        Window_Base.prototype.textWidth = function (text) {
+            //sigh
+            if (text !== TextManager.expA + '  ' || this.constructor.name !== 'Window_EnemyBookStatus' || TranslationManager._translationDisableDepth > 0 || TranslationManager._translatedSkipDepth > 0) {
+                return _textW.apply(this, arguments);
+            }
+            const displayText = TranslationManager.translate(TextManager.expA) + '  ';
+            return TranslationManager.skipPluginTrans(() => _textW.call(this, displayText));
+        };
+        Window_Base._jtEnemyBookPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -14716,6 +14736,7 @@
         patch_MVStyleMenu();
         patch_TMGoldLevelUpMZ();
         patch_TribeScope();
+        patch_EnemyBook();
     };
     //#endregion
 
