@@ -743,7 +743,8 @@
             translatedText = result.join("");
 
             if (translatedText !== text) {
-                //since cache is always enabled
+                //adding back to dict might introduce border issues
+                /*
                 this._dict[text] = translatedText;
                 if (!this._lengthKeyDict[text.length]) {
                     this._lengthKeyDict[text.length] = [];
@@ -751,6 +752,7 @@
                 if (!hasMask || !this._lengthKeyDict[text.length].includes(text)) {
                     this._lengthKeyDict[text.length].push(text);
                 }
+                */
                 this._translatedSet.add(translatedText);
                 translatedText = detectStartWhitespace ? leadingSpaces + translatedText : translatedText;
                 this._pushRecent(translatedText);
