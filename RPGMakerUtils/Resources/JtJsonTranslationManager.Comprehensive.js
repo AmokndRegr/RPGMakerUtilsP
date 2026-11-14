@@ -2,10 +2,11 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.33.10.21 Sasuke KANNAZUKI/神無月サスケ plugins primary support
+ * @patch ver 0.34.10.8 Mokusei Penguin/木星ペンギン/ペンギンの寝床(MPP) plugins primary support
+ *        ver 0.33.10.21 Sasuke KANNAZUKI/神無月サスケ plugins primary support
  *        ver 0.33.10.7 cirtus/シトラス(CTRS) plugins primary support
  *        ver 0.32.05.1 Nyatama/にゃたま(NYA) MV plugins primary support
- *        ver 0.31.05.2 Kamesoft(KMS) MV plugins primary support
+ *        ver 0.31.05.2 Kamesoft/かめお(KMS) MV plugins primary support
  *        ver 0.30.10.2 Tsuno Ozumi/尾角 つの(Vitsuno) plugins primary support
  *        ver 0.29.05.1 kuina games/蔦森くいな MV plugins primary support
  *        ver 0.28.10.1 Torobo(trb) plugins limited support
@@ -29,11 +30,11 @@
  *        ver 0.10.05.8 NUUN plugins essential support, paywalled instances omitted
  *        ver 0.9.10.5 Torigoya plugins primary support
  *        ver 0.8.10.14 DarkPlasma plugins primary support
- *        ver 0.7.05.32 FTKR MV plugins support
+ *        ver 0.7.05.32 futokoro/フトコロ(FTKR) MV plugins support
  *        ver 0.6.05.17 YEP MV plugins support
  *        ver 0.5.05.5 tomoaky(TM) MV plugins support
  *        ver 0.4.10.11 MOG plugins primary support
- *        ver 0.3.10.2 マンカインド/mankindGames(MKR) plugins primary support
+ *        ver 0.3.10.2 mankindGames/マンカインド(MKR) plugins primary support
  *        ver 0.2.10.5 munokura(MNKR) plugins primary support
  *        ver 0.1.10.0 triacontane plugins primary support
  * @memo    1. Game_Message.newPage rarely used, discard.
@@ -43,7 +44,7 @@
  *          5. enemy name in battle retrans? [Window_BattleEnemy.prototype, 'drawItem']/[Window_Help.prototype, 'drawBattler']/[Window_EnemyVisualSelect.prototype, 'updateWindowSize']/[Window_EnemyVisualSelect.prototype, 'refresh']
  * @known compatible plugins
  *  しおいぬ/co_inu(PD); sanshiro(SAN); 坂本昌一郎/Shoichiro Sakamoto/sound sepher(SSEP);
- *  さうと/shirakamisauto
+ *  さうと/shirakamisauto; ゆわか/yuwaka; うたかたの夢跡/utakata
  *
  * @help
  * This plugin loads a 'translations.json' file from the 'www' folder and uses it to translate various text strings in the game.
@@ -14098,6 +14099,245 @@
         Window_Base._jtEnemyBookPatched = true;
     }
 
+    //MPP_ActiveTimeBattle.js
+    //2.16
+    //MV
+    function patch_MPP_ActiveTimeBattle() {
+        if (
+            typeof BattleManager.atbMode !== 'function' ||
+            typeof BattleManager.updateATB !== 'function' ||
+            typeof Game_Battler.prototype.updateATB !== 'function' ||
+            BattleManager._jtMPP_ActiveTimeBattlePatched
+        ) return;
+        ['displayCurrentState', 'displayAddedStates', 'displayRemovedStates'].forEach(method => {
+            const ori = Window_BattleLog.prototype[method];
+            if (typeof ori !== 'function') return;
+            Window_BattleLog.prototype[method] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        });
+        BattleManager._jtMPP_ActiveTimeBattlePatched = true;
+    }
+
+    //MPP_ChoiceEX.js
+    //4.3.5
+    //MV
+    //if(s[1]) removed before trans
+    function patch_MPP_ChoiceEX() {
+        if (
+            typeof Game_Interpreter.prototype.checkChoiceConditions !== 'function' ||
+            typeof Game_Interpreter.prototype.evalChoice !== 'function' ||
+            Game_Interpreter._jtMPP_ChoiceEXPatched
+        ) return;
+        const _evalC = Game_Interpreter.prototype.evalChoice;
+        Game_Interpreter.prototype.evalChoice = function () {
+            return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _evalC.apply(this, arguments)));
+        };
+        Game_Interpreter._jtMPP_ChoiceEXPatched = true;
+    }
+
+    //MPP_EquipStatusEX.js
+    //3.1
+    //MV
+    //4.2.0
+    //MZ
+    //MPP_EquipStatusEX_OP1.js
+    //1.4
+    //MV
+    //2.0.2
+    //MZ
+    function patch_MPP_EquipStatusEX() {
+        if (
+            PluginManager._scripts.indexOf('MPP_EquipStatusEX') < 0 ||
+            Window_EquipStatus._jtMPP_EquipStatusEXPatched
+        ) return;
+        const equipStatus = Window_EquipStatus.prototype;
+        const shopStatus = typeof Window_ShopStatus !== 'undefined' ? Window_ShopStatus.prototype : null;
+        ['drawDebuff', 'drawState', 'drawResist'].forEach(method => {
+            const ori = equipStatus[method];
+            if (typeof ori !== 'function') return;
+            equipStatus[method] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+            if (shopStatus && shopStatus[method] === ori) {
+                shopStatus[method] = function () {
+                    return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+                };
+            }
+        });
+        Window_EquipStatus._jtMPP_EquipStatusEXPatched = true;
+    }
+
+    //MPP_MessageEX.js
+    //4.5.0
+    //MV
+    //4.5.0/4.5.1
+    //MZ
+    function patch_MPP_MessageEX() {
+        if (
+            PluginManager._scripts.indexOf('MPP_MessageEX') < 0 ||
+            Window_Message._jtMPP_MessageEXPatched
+        ) return;
+        [
+            'flushTextStateForAnimation',
+            'processNormalCharacterForAnimation',
+            'processGroupCharacter',
+            'processRubyCharacter'
+        ].forEach(name => {
+            const ori = Window_Message.prototype[name];
+            if (typeof ori !== 'function') return;
+            Window_Message.prototype[name] = function () {
+                return TranslationManager.skipPluginTrans(() => ori.apply(this, arguments));
+            };
+        });
+        Window_Message._jtMPP_MessageEXPatched = true;
+    }
+
+    //MPP_MessageEX_Op1.js
+    //1.6.0
+    //MV/MZ
+    //ASSUME no variable/database call in FG[]
+    function patch_MPP_MessageEX_Op1() {
+        if (
+            PluginManager._scripts.indexOf('MPP_MessageEX_Op1') < 0 ||
+            typeof Window_Message.prototype.setNameBoxWindow !== 'function' ||
+            typeof Window_Message.prototype.updateSpeakerNameMv !== 'function' ||
+            Window_Message._jtMPP_MessageEX_Op1Patched
+        ) return;
+        let _msgStartDepth = 0;
+        let _msgConvertDepth = 0;
+        function _faceBlocks(text) {
+            const blocks = [];
+            const regexp = /[\\\x1b]FG\[[^\]\r\n]+\]/gi;
+            let match;
+            while ((match = regexp.exec(text))) {
+                const escape = text[match.index];
+                let preceding = 0;
+                for (let i = match.index - 1; i >= 0 && text[i] === escape; i--) preceding++;
+                if (preceding % 2 !== 0) continue;
+                blocks.push({ start: match.index, end: regexp.lastIndex, text: match[0] });
+            }
+            return blocks;
+        };
+        const _startM = Window_Message.prototype.startMessage;
+        Window_Message.prototype.startMessage = function () {
+            _msgStartDepth++;
+            try { return _startM.apply(this, arguments); }
+            finally { _msgStartDepth--; }
+        };
+        const _CEC = Window_Message.prototype.convertEscapeCharacters;
+        Window_Message.prototype.convertEscapeCharacters = function () {
+            if (_msgStartDepth === 0 || TranslationManager.isRawData() || TranslationManager._translationDisableDepth > 0) return _CEC.apply(this, arguments);
+            _msgConvertDepth++;
+            try {
+                const result = _CEC.apply(this, arguments);
+                this._jtMppPreparedSpeakerName = TranslationManager._translatedSkipDepth === 0 ? this._speakerName : null;
+                return result;
+            } finally {
+                _msgConvertDepth--;
+            }
+        };
+        const _translate = TranslationManager.translate;
+        TranslationManager.translate = function (text, spaces, times, cache, mask) {
+            if (
+                _msgConvertDepth === 0 || typeof text !== 'string' || TranslationManager.isRawData() || TranslationManager._translationDisableDepth > 0 ||
+                text.indexOf('[') < 0 || (text.indexOf('\\') < 0 && text.indexOf('\x1b') < 0)
+            ) return _translate.apply(this, arguments);
+            const blocks = _faceBlocks(text);
+            if (blocks.length === 0) return _translate.apply(this, arguments);
+            const candidate = TranslationManager._dict && TranslationManager._dict[text];
+            //dk if trans dict has this protected
+            if (typeof candidate === 'string') {
+                const candidateBlocks = _faceBlocks(candidate);
+                if (blocks.length === candidateBlocks.length && blocks.every((block, i) => block.text === candidateBlocks[i].text)) {
+                    return _translate.apply(this, arguments);
+                }
+            }
+            return _translate.call(this, text, spaces, times, cache, normalizeMask(mask, text.length).concat(blocks.map(block => [block.start, block.end])));
+        };
+        const _updateSNMV = Window_Message.prototype.updateSpeakerNameMv;
+        Window_Message.prototype.updateSpeakerNameMv = function () {
+            this._nameBoxWindow._jtMppPreparedName = Utils.RPGMAKER_NAME === 'MV' && !!this._speakerName && this._speakerName === this._jtMppPreparedSpeakerName;
+            return _updateSNMV.apply(this, arguments);
+        };
+        const _setNBW = Window_Message.prototype.setNameBoxWindow;
+        Window_Message.prototype.setNameBoxWindow = function (nameBoxWindow) {
+            if (!nameBoxWindow._jtMppDisplayPatched) {
+                const _convertN = nameBoxWindow.convertEscapeCharacters;
+                nameBoxWindow.convertEscapeCharacters = function () {
+                    if (this._jtMppPreparedName) return TranslationManager.skipPluginTrans(() => _convertN.apply(this, arguments));
+                    return _convertN.apply(this, arguments);
+                };
+                const _processRC = nameBoxWindow.processRubyCharacter;
+                nameBoxWindow.processRubyCharacter = function () {
+                    return TranslationManager.skipPluginTrans(() => _processRC.apply(this, arguments));
+                };
+                nameBoxWindow._jtMppDisplayPatched = true;
+            }
+            return _setNBW.apply(this, arguments);
+        };
+        Window_Message._jtMPP_MessageEX_Op1Patched = true;
+    }
+
+    //MPP_ResistMessage.js
+    //1.1.0
+    //MV
+    function patch_MPP_ResistMessage() {
+        if (
+            typeof Window_BattleLog.prototype.displayMppResistStates !== 'function' ||
+            Window_BattleLog._jtMPP_ResistMessagePatched
+        ) return;
+        const _displayMRS = Window_BattleLog.prototype.displayMppResistStates;
+        Window_BattleLog.prototype.displayMppResistStates = function () {
+            return TranslationManager.fetchRawData(() => _displayMRS.apply(this, arguments));
+        };
+        Window_BattleLog._jtMPP_ResistMessagePatched = true;
+    }
+
+    //MPP_SmoothBattleLog.js
+    //1.0
+    //MV
+    function patch_MPP_SmoothBattleLog() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof BattleManager.displayStartMessagesOnLog !== 'function' ||
+            typeof Window_BattleLog.prototype.createLogSprites !== 'function' ||
+            Window_BattleLog._jtMPP_SmoothBattleLogPatched
+        ) return;
+        //should be fine ig?
+        const _addT = Window_BattleLog.prototype.addText;
+        Window_BattleLog.prototype.addText = function (text) {
+            return _addT.call(this, TranslationManager.translate(text));
+        };
+        if (typeof Window_BattleLog.prototype.drawItem === 'function') {
+            const _drawI = Window_BattleLog.prototype.drawItem;
+            Window_BattleLog.prototype.drawItem = function () {
+                return TranslationManager.skipPluginTrans(() => _drawI.apply(this, arguments));
+            };
+        }
+        Window_BattleLog._jtMPP_SmoothBattleLogPatched = true;
+    }
+
+    //MPP_SmoothBattleLog.js
+    //2.4.0
+    //MZ
+    function patch_MPP_SmoothBattleLogMZ() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof BattleManager.displayStartMessagesOnLog !== 'function' ||
+            typeof Window_BattleLog.prototype.createLogSprites !== 'function' ||
+            typeof Window_BattleLog.prototype.indentText !== 'function' ||
+            Window_BattleLog._jtMPP_SmoothBattleLogMZPatched
+        ) return;
+        const _indentT = Window_BattleLog.prototype.indentText;
+        Window_BattleLog.prototype.indentText = function (text) {
+            const indentText = _indentT.call(this, TranslationManager.translate(text));
+            TranslationManager._translatedSet.add(indentText);
+            return indentText;
+        };
+        Window_BattleLog._jtMPP_SmoothBattleLogMZPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -14360,6 +14600,31 @@
     //1.0.0
     //MZ
     //same as above
+
+    //EmpBtMesNonView.js
+    //MMP 1.1
+    //MV
+    //possible retrans
+
+    //MPP_ATB_OP3.js
+    //1.1
+    //MV
+    //slice by , before trans
+
+    //MPP_DuplicateName.js
+    //3.0.1
+    //MV/MZ
+    //should be ok for its logic to run w/ translated names
+
+    //MPP_StatePopup.js
+    //2.0.0
+    //MV/MZ
+    //possible retrans
+
+    //MPP_SmoothBattleLog_Op2.js
+    //2.1.1
+    //MZ
+    //possible retrans
 
     //#endregion
 
@@ -14737,6 +15002,14 @@
         patch_TMGoldLevelUpMZ();
         patch_TribeScope();
         patch_EnemyBook();
+        patch_MPP_ActiveTimeBattle();
+        patch_MPP_ChoiceEX();
+        patch_MPP_EquipStatusEX();
+        patch_MPP_MessageEX();
+        patch_MPP_MessageEX_Op1();
+        patch_MPP_ResistMessage();
+        patch_MPP_SmoothBattleLog();
+        patch_MPP_SmoothBattleLogMZ();
     };
     //#endregion
 
