@@ -2,8 +2,9 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.37.05.2 riru/ガラス細工の夢幻(riru) MV plugins primary support
- *        ver 0.36.10.2 villaA/村人Ａ(villaA) plugins primary support
+ * @patch ver 0.38.05.4 tyanosuke/茶の助/三軒茶屋（仮）(TYA) MV plugins primary support
+ *        ver 0.37.05.2 riru/管理者：riru/ガラス細工の夢幻(riru) MV plugins primary support
+ *        ver 0.36.10.2 villaA/村人Ａ(villaA) plugins limited support
  *        ver 0.35.10.5 Nekoma/こま/奏ねこま/おとぶきねこま(MPI) plugins primary support
  *        ver 0.34.10.8 Mokusei Penguin/木星ペンギン/ペンギンの寝床(MPP) plugins primary support
  *        ver 0.33.10.21 Sasuke KANNAZUKI/神無月サスケ plugins primary support
@@ -14580,6 +14581,38 @@
         Window_Base._jtRubi_riruPatched = true;
     }
 
+    //TYA_BattleCommandCustom.js
+    //MV
+    //TYA_EnemyHPGauge.js
+    //MV
+    //TYA_TargetingCustom.js
+    //MV
+    function patch_TYA_BattleCommandCustom() {
+        if (
+            (PluginManager._scripts.indexOf('TYA_BattleCommandCustom') < 0 && PluginManager._scripts.indexOf('TYA_EnemyHPGauge') < 0 && PluginManager._scripts.indexOf('TYA_TargetingCustom') < 0) ||
+            Window_BattleEnemy._jtTYA_BattleCommandCustomPatched
+        ) return;
+        const _drawI = Window_BattleEnemy.prototype.drawItem;
+        Window_BattleEnemy.prototype.drawItem = function () {
+            return TranslationManager.fetchTranslatedData(() => TranslationManager.skipPluginTrans(() => _drawI.apply(this, arguments)));
+        };
+        Window_BattleEnemy._jtTYA_BattleCommandCustomPatched = true;
+    }
+
+    //TYA_FixTurnEndProcess.js
+    //MV
+    function patch_TYA_FixTurnEndProcess() {
+        if (
+            PluginManager._scripts.indexOf('TYA_FixTurnEndProcess') < 0 ||
+            Window_BattleLog._jtTYA_FixTurnEndProcessPatched
+        ) return;
+        const _displayCS = Window_BattleLog.prototype.displayChangedStates;
+        Window_BattleLog.prototype.displayChangedStates = function () {
+            return TranslationManager.fetchRawData(() => _displayCS.apply(this, arguments));
+        };
+        Window_BattleLog._jtTYA_FixTurnEndProcessPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -15266,6 +15299,8 @@
         patch_AvoidSameName();
         patch_Message_pEx_riru();
         patch_Rubi_riru();
+        patch_TYA_BattleCommandCustom();
+        patch_TYA_FixTurnEndProcess();
     };
     //#endregion
 
