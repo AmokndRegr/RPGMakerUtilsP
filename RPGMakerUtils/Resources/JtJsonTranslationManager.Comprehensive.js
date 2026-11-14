@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.36.10.2 villaA/村人Ａ(villaA) plugins primary support
+ * @patch ver 0.37.05.2 riru/ガラス細工の夢幻(riru) MV plugins primary support
+ *        ver 0.36.10.2 villaA/村人Ａ(villaA) plugins primary support
  *        ver 0.35.10.5 Nekoma/こま/奏ねこま/おとぶきねこま(MPI) plugins primary support
  *        ver 0.34.10.8 Mokusei Penguin/木星ペンギン/ペンギンの寝床(MPP) plugins primary support
  *        ver 0.33.10.21 Sasuke KANNAZUKI/神無月サスケ plugins primary support
@@ -46,7 +47,8 @@
  *          5. enemy name in battle retrans? [Window_BattleEnemy.prototype, 'drawItem']/[Window_Help.prototype, 'drawBattler']/[Window_EnemyVisualSelect.prototype, 'updateWindowSize']/[Window_EnemyVisualSelect.prototype, 'refresh']
  * @known compatible plugins
  *  しおいぬ/co_inu(PD); sanshiro(SAN); 坂本昌一郎/Shoichiro Sakamoto/sound sepher(SSEP);
- *  さうと/shirakamisauto; ゆわか/yuwaka; うたかたの夢跡/utakata
+ *  さうと/shirakamisauto; ゆわか/yuwaka; うたかたの夢跡/utakata;
+ *  ここからリスポーン/Naoya/ibakip
  *
  * @help
  * This plugin loads a 'translations.json' file from the 'www' folder and uses it to translate various text strings in the game.
@@ -14493,6 +14495,91 @@
         Scene_Name._jtAvoidSameNamePatched = true;
     }
 
+    //Message_pEx_riru.js
+    //1.02
+    //MV
+    function patch_Message_pEx_riru() {
+        const proto = Window_Base.prototype;
+        if (
+            typeof riru_pexWindow_Base_processEscapeCharacter !== 'function' ||
+            typeof proto.obtainEscapeParampex !== 'function' ||
+            Window_Base._jtMessage_pEx_riruPatched
+        ) return;
+        let pictureTextDepth = 0;
+        function _wrapEntry(owner, name) {
+            const ori = owner[name];
+            owner[name] = function () {
+                pictureTextDepth++;
+                try { return ori.apply(this, arguments); }
+                finally { pictureTextDepth--; }
+            };
+        };
+        const _translate = TranslationManager.translate;
+        TranslationManager.translate = function (text, spaces, times, cache, mask) {
+            if (pictureTextDepth === 0 || typeof text !== 'string') return _translate.apply(this, arguments);
+
+            const ranges = [];
+            const pattern = /([\\\x1b]+)PICN\[[^\]\r\n]*\]/gi;
+            let match;
+            while ((match = pattern.exec(text)) !== null) {
+                if (match[1].length % 2 === 0) continue;
+                ranges.push([match.index + match[1].length - 1, pattern.lastIndex]);
+            }
+            const combined = Array.isArray(mask) ? mask.concat(ranges) : ranges;
+            return _translate.call(this, text, spaces, times, cache, combined);
+        };
+        _wrapEntry(proto, 'convertEscapeCharacters');
+        _wrapEntry(Window_BattleLog.prototype, 'addText');
+        _wrapEntry(TranslationManager, 'translateCommonData');
+        _wrapEntry(TranslationManager, 'translateDataField');
+        Window_Base._jtMessage_pEx_riruPatched = true;
+    }
+
+    //Rubi_riru.js
+    //1.06
+    //MV
+    function patch_Rubi_riru() {
+        if (
+            typeof Game_Message.prototype.createRubytext !== 'function' ||
+            typeof Window_Base.prototype.processNormalCharacterruby !== 'function' ||
+            typeof Window_Base.prototype.makerubydraw !== 'function' ||
+            typeof Window_Base.prototype.makeruby !== 'function' ||
+            Window_Base._jtRubi_riruPatched
+        ) return;
+        ['processNormalCharacterruby', 'makerubydraw', 'makeruby'].forEach(method => {
+            const ori = Window_Base.prototype[method];
+            Window_Base.prototype[method] = function () {
+                return TranslationManager.skipPluginTrans(() => ori.apply(this, arguments));
+            };
+        });
+        const prototype = Game_Message.prototype;
+        let translatedDictDepth = 0;
+        const _rubyD = prototype.rubyDictionary;
+        prototype.rubyDictionary = function () {
+            let dict = _rubyD.apply(this, arguments);
+            if (translatedDictDepth === 0) return dict;
+            return dict.map(entry => {
+                return [TranslationManager.translate(entry[0]), entry[1]];
+            });
+        };
+        const _createRT = prototype.createRubytext;
+        prototype.createRubytext = function (text) {
+            if (TranslationManager.isRawData() || TranslationManager._translationDisableDepth > 0 || TranslationManager._translatedSkipDepth > 0) {
+                return _createRT.apply(this, arguments);
+            }
+            const translatedText = TranslationManager.translate(text);
+            translatedDictDepth++;
+            try {
+                const result = _createRT.call(this, translatedText);
+                TranslationManager.pushConvertedText(result);
+                return result;
+            } finally {
+                translatedDictDepth--;
+            }
+        };
+        Window_Base._jtRubi_riruPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -14779,6 +14866,11 @@
     //MPP_SmoothBattleLog_Op2.js
     //2.1.1
     //MZ
+    //possible retrans
+
+    //ItemUseCount_riru.js
+    //1.03
+    //MV
     //possible retrans
 
     //#endregion
@@ -15172,6 +15264,8 @@
         patch_Komado();
         patch_aligncenter();
         patch_AvoidSameName();
+        patch_Message_pEx_riru();
+        patch_Rubi_riru();
     };
     //#endregion
 
