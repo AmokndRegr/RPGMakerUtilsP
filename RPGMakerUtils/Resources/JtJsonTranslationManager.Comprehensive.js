@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.34.10.8 Mokusei Penguin/木星ペンギン/ペンギンの寝床(MPP) plugins primary support
+ * @patch ver 0.35.10.5 Nekoma/こま/奏ねこま/おとぶきねこま(MPI) plugins primary support
+ *        ver 0.34.10.8 Mokusei Penguin/木星ペンギン/ペンギンの寝床(MPP) plugins primary support
  *        ver 0.33.10.21 Sasuke KANNAZUKI/神無月サスケ plugins primary support
  *        ver 0.33.10.7 cirtus/シトラス(CTRS) plugins primary support
  *        ver 0.32.05.1 Nyatama/にゃたま(NYA) MV plugins primary support
@@ -14338,6 +14339,110 @@
         Window_BattleLog._jtMPP_SmoothBattleLogMZPatched = true;
     }
 
+    //MpiSaveDataImportExport.js
+    //1.01
+    //MV
+    function patch_MpiSaveDataImportExport() {
+        if (
+            typeof Makonet === 'undefined' ||
+            !Makonet.MpiSaveDataImportExport ||
+            !Makonet.MpiSaveDataImportExport.modules ||
+            typeof Makonet.MpiSaveDataImportExport.modules.Scene_ImportExport !== 'function' ||
+            typeof Makonet.MpiSaveDataImportExport.modules.Scene_ImportExport.prototype.start !== 'function' ||
+            Makonet._jtMpiSaveDataImportExportPatched
+        ) return;
+        const _start = Makonet.MpiSaveDataImportExport.modules.Scene_ImportExport.prototype.start;
+        Makonet.MpiSaveDataImportExport.modules.Scene_ImportExport.prototype.start = function () {
+            return TranslationManager.fetchRawData(() => _start.apply(this, arguments));
+        };
+        Makonet._jtMpiSaveDataImportExportPatched = true;
+    }
+
+    //LotteryBox.js
+    //1.03
+    //MV
+    function patch_LotteryBox() {
+        if (
+            PluginManager._scripts.indexOf('LotteryBox') < 0 ||
+            Game_Interpreter._jtLotteryBoxPatched
+        ) return;
+        const _pluginC = Game_Interpreter.prototype.pluginCommand;
+        Game_Interpreter.prototype.pluginCommand = function (command, args) {
+            if (command === 'LotteryBox') return TranslationManager.fetchRawData(() => _pluginC.apply(this, arguments));
+            return _pluginC.apply(this, arguments);
+        };
+        Game_Interpreter._jtLotteryBoxPatched = true;
+    }
+
+    //MPI_OperateVariableInfo.js
+    //1.00
+    //MV
+    function patch_MPI_OperateVariableInfo() {
+        if (
+            typeof Makonet === 'undefined' ||
+            !Makonet.OVI ||
+            !Makonet.OVI.function ||
+            typeof Makonet.OVI.function.Window_Variable !== 'function' ||
+            Makonet._jtMPI_OperateVariableInfoPatched
+        ) return;
+        const prototype = Makonet.OVI.function.Window_Variable.prototype;
+        const _initialize = prototype.initialize;
+        prototype.initialize = function () {
+            return TranslationManager.fetchRawData(() => _initialize.apply(this, arguments));
+        };
+        const _drawTE = prototype.drawTextEx;
+        prototype.drawTextEx = function () {
+            return TranslationManager.fetchTranslatedData(() => _drawTE.apply(this, arguments));
+        };
+        Makonet._jtMPI_OperateVariableInfoPatched = true;
+    }
+
+    //MPI_ValueMonitor.js
+    //1.04
+    //MV
+    function patch_MPI_ValueMonitor() {
+        if (
+            typeof Makonet === 'undefined' ||
+            !Makonet.VMN ||
+            !Makonet.VMN.is_child ||
+            !Makonet.VMN.modules ||
+            typeof Makonet.VMN.modules.Window_ValueList !== 'function' ||
+            typeof Makonet.VMN.modules.Window_ValueList.prototype.drawItem !== 'function' ||
+            Makonet._jtMPI_ValueMonitorPatched
+        ) return;
+        const _drawI = Makonet.VMN.modules.Window_ValueList.prototype.drawItem;
+        Makonet.VMN.modules.Window_ValueList.prototype.drawItem = function () {
+            return TranslationManager.fetchRawData(() => _drawI.apply(this, arguments));
+        };
+        Makonet._jtMPI_ValueMonitorPatched = true;
+    }
+
+    //Komado.js
+    //1.01
+    //MZ
+    //vanilla plugin doesnt offer save/load support hence skipping
+    function komadoParentTranslationManager() {
+        if (
+            !Utils.isNwjs() ||
+            !window.$dataKomado ||
+            !window.opener ||
+            !window.opener.Game_Komado
+        ) return null;
+        const parentTranslationManager = window.opener.TranslationManager;
+        return parentTranslationManager && parentTranslationManager !== TranslationManager ? parentTranslationManager : null;
+    }
+
+    //sync between windows
+    function patch_Komado() {
+        const parentTranslationManager = komadoParentTranslationManager();
+        if (!parentTranslationManager || TranslationManager._jtKomadoPatched) return;
+        const _enableValueTrans = TranslationManager.enableValueTrans;
+        TranslationManager.enableValueTrans = function () {
+            return parentTranslationManager.enableValueTrans(() => _enableValueTrans.apply(this, arguments));
+        };
+        TranslationManager._jtKomadoPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -15010,6 +15115,11 @@
         patch_MPP_ResistMessage();
         patch_MPP_SmoothBattleLog();
         patch_MPP_SmoothBattleLogMZ();
+        patch_MpiSaveDataImportExport();
+        patch_LotteryBox();
+        patch_MPI_OperateVariableInfo();
+        patch_MPI_ValueMonitor();
+        patch_Komado();
     };
     //#endregion
 
