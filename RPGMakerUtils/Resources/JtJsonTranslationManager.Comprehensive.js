@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.35.10.5 Nekoma/こま/奏ねこま/おとぶきねこま(MPI) plugins primary support
+ * @patch ver 0.36.10.2 villaA/村人Ａ(villaA) plugins primary support
+ *        ver 0.35.10.5 Nekoma/こま/奏ねこま/おとぶきねこま(MPI) plugins primary support
  *        ver 0.34.10.8 Mokusei Penguin/木星ペンギン/ペンギンの寝床(MPP) plugins primary support
  *        ver 0.33.10.21 Sasuke KANNAZUKI/神無月サスケ plugins primary support
  *        ver 0.33.10.7 cirtus/シトラス(CTRS) plugins primary support
@@ -14445,6 +14446,53 @@
         TranslationManager._jtKomadoPatched = true;
     }
 
+    //aligncenter.js
+    //MV
+    //NC trans skip lost cuz plugins replacing it
+    function patch_aligncenter() {
+        if (
+            PluginManager._scripts.indexOf('aligncenter') < 0 ||
+            Window_Base._jtaligncenterPatched
+        ) return;
+        const _processNC = Window_Base.prototype.processNormalCharacter;
+        Window_Base.prototype.processNormalCharacter = function () {
+            return TranslationManager.skipPluginTrans(() => _processNC.apply(this, arguments));
+        };
+        const _processEC = Window_Message.prototype.processEscapeCharacter;
+        Window_Message.prototype.processEscapeCharacter = function (code, textState) {
+            if (code === '#' || code === '_') {
+                return TranslationManager.skipPluginTrans(() => _processEC.apply(this, arguments));
+            }
+            return _processEC.apply(this, arguments);
+        };
+        Window_Base._jtaligncenterPatched = true;
+    }
+
+    //AvoidSameName.js
+    //1.0
+    //MV
+    function patch_AvoidSameName() {
+        if (
+            typeof Scene_Name.prototype.createConfitmSameNameWindow !== 'function' ||
+            Scene_Name._jtAvoidSameNamePatched
+        ) return;
+        ['createEditWindow', 'onInputOk'].forEach(method => {
+            const ori = Scene_Name.prototype[method];
+            if (typeof ori !== 'function') return;
+            Scene_Name.prototype[method] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        });
+        ['charWidth', 'drawChar'].forEach(method => {
+            const ori = Window_NameEdit.prototype[method];
+            if (typeof ori !== 'function') return;
+            Window_NameEdit.prototype[method] = function () {
+                return TranslationManager.skipPluginTrans(() => ori.apply(this, arguments));
+            };
+        });
+        Scene_Name._jtAvoidSameNamePatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -15122,6 +15170,8 @@
         patch_MPI_OperateVariableInfo();
         patch_MPI_ValueMonitor();
         patch_Komado();
+        patch_aligncenter();
+        patch_AvoidSameName();
     };
     //#endregion
 
