@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.38.05.4 tyanosuke/茶の助/三軒茶屋（仮）(TYA) MV plugins primary support
+ * @patch ver 0.39.10.2 yakinori/焼きノリ(YKNR) plugins support, disable when necessary
+ *        ver 0.38.05.4 tyanosuke/茶の助/三軒茶屋（仮）(TYA) MV plugins primary support
  *        ver 0.37.05.2 riru/管理者：riru/ガラス細工の夢幻(riru) MV plugins primary support
  *        ver 0.36.10.2 villaA/村人Ａ(villaA) plugins limited support
  *        ver 0.35.10.5 Nekoma/こま/奏ねこま/おとぶきねこま(MPI) plugins primary support
@@ -14613,6 +14614,72 @@
         Window_BattleLog._jtTYA_FixTurnEndProcessPatched = true;
     }
 
+    //YKNR_StringInterpolation.js
+    //1.0.1
+    //MV
+    //prefer missing trans over broken logic
+    function patch_YKNR_StringInterpolation() {
+        if (
+            PluginManager._scripts.indexOf('YKNR_StringInterpolation') < 0 ||
+            typeof String.prototype.interpolation !== 'function' ||
+            typeof String.prototype.template !== 'function' ||
+            Window_Base._jtYKNR_StringInterpolationPatched
+        ) return;
+        ['interpolation', 'template'].forEach(method => {
+            const ori = String.prototype[method];
+            String.prototype[method] = function () {
+                return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => ori.apply(this, arguments)));
+            };
+        });
+        Window_Help.prototype.setItem = function (item) {
+            const text = TranslationManager.fetchRawData(() => item ? item.description : '');
+            this.setText(text);
+        };
+        let conversionDepth = 0;
+        const _translate = TranslationManager.translate;
+        TranslationManager.translate = function () {
+            if (conversionDepth > 0) return arguments[0];
+            return _translate.apply(this, arguments);
+        };
+        const _CEC = Window_Base.prototype.convertEscapeCharacters;
+        Window_Base.prototype.convertEscapeCharacters = function (text) {
+            if (typeof text !== 'string' || TranslationManager.isRawData() || TranslationManager._translationDisableDepth > 0 || TranslationManager._translatedSkipDepth > 0) {
+                return _CEC.apply(this, arguments);
+            }
+            let converted;
+            conversionDepth++;
+            try {
+                converted = TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _CEC.apply(this, arguments)));
+            } finally { conversionDepth--; }
+            //cant do much cuz its too vague
+            const result = TranslationManager.translate(converted);
+            TranslationManager.pushConvertedText(result);
+            return result;
+        };
+        Window_Base._jtYKNR_StringInterpolationPatched = true;
+    }
+
+    //YKNR_SlideInformation.js
+    //2.0.0
+    //MV
+    function patch_YKNR_SlideInformation() {
+        if (PluginManager._scripts.indexOf('YKNR_SlideInformation') < 0) return;
+        [Scene_Map.prototype, Scene_Battle.prototype].forEach(prototype => {
+            if (typeof prototype.createInformationWindow !== 'function' || prototype._jtYKNRSIPatched) return;
+            const _createIW = prototype.createInformationWindow;
+            prototype.createInformationWindow = function () {
+                const result = _createIW.apply(this, arguments);
+                const infoWindow = this._informationWindow;
+                const _textW = infoWindow.textWidth;
+                infoWindow.textWidth = function () {
+                    return TranslationManager.skipPluginTrans(() => _textW.apply(this, arguments));
+                };
+                return result;
+            };
+            prototype._jtYKNRSIPatched = true;
+        });
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -15301,6 +15368,8 @@
         patch_Rubi_riru();
         patch_TYA_BattleCommandCustom();
         patch_TYA_FixTurnEndProcess();
+        patch_YKNR_StringInterpolation();
+        patch_YKNR_SlideInformation();
     };
     //#endregion
 
