@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.39.10.2 yakinori/焼きノリ(YKNR) plugins support, disable when necessary
+ * @patch ver 0.40.05.3 hiz/ひず(Hz) MV plugins primary support
+ *        ver 0.39.10.2 yakinori/焼きノリ(YKNR) plugins support, disable when necessary
  *        ver 0.38.05.4 tyanosuke/茶の助/三軒茶屋（仮）(TYA) MV plugins primary support
  *        ver 0.37.05.2 riru/管理者：riru/ガラス細工の夢幻(riru) MV plugins primary support
  *        ver 0.36.10.2 villaA/村人Ａ(villaA) plugins limited support
@@ -50,7 +51,7 @@
  * @known compatible plugins
  *  しおいぬ/co_inu(PD); sanshiro(SAN); 坂本昌一郎/Shoichiro Sakamoto/sound sepher(SSEP);
  *  さうと/shirakamisauto; ゆわか/yuwaka; うたかたの夢跡/utakata;
- *  ここからリスポーン/Naoya/ibakip
+ *  ここからリスポーン/Naoya/ibakip; Baizan/into_vision/バイザン
  *
  * @help
  * This plugin loads a 'translations.json' file from the 'www' folder and uses it to translate various text strings in the game.
@@ -14680,6 +14681,85 @@
         });
     }
 
+    //HzTalk.js
+    //MV
+    function patch_HzTalk() {
+        if (
+            typeof HzTalk === 'undefined' ||
+            typeof HzTalk.addCharacter !== 'function' ||
+            Game_Interpreter._jtHzTalkPatched
+        ) return;
+        const _pluginC = Game_Interpreter.prototype.pluginCommand;
+        Game_Interpreter.prototype.pluginCommand = function (command, args) {
+            if (String(command).toUpperCase() !== 'HZTALK') return _pluginC.apply(this, arguments);
+            return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _pluginC.apply(this, arguments)));
+        };
+        Game_Interpreter._jtHzTalkPatched = true;
+    }
+
+    //HzChoiceEvent.js
+    //2017/02/05
+    //MV
+    function patch_HzChoiceEvent() {
+        if (
+            PluginManager._scripts.indexOf('HzChoiceEvent') < 0 ||
+            Game_Interpreter._jtHzChoiceEventPatched
+        ) return;
+        let commandDepth = 0;
+        const _pluginC = Game_Interpreter.prototype.pluginCommand;
+        Game_Interpreter.prototype.pluginCommand = function (command, args) {
+            if (String(command).toUpperCase() !== 'HZCHOICEEVENT') return _pluginC.apply(this, arguments);
+            commandDepth++;
+            try { return _pluginC.apply(this, arguments); }
+            finally { commandDepth--; }
+        };
+        const _CEC = Window_Base.prototype.convertEscapeCharacters;
+        Window_Base.prototype.convertEscapeCharacters = function () {
+            if (commandDepth > 0 && this === Window_Base.prototype) {
+                return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _CEC.apply(this, arguments)));
+            }
+            return _CEC.apply(this, arguments);
+        };
+
+        const _createUL = Spriteset_Map.prototype.createUpperLayer;
+        Spriteset_Map.prototype.createUpperLayer = function () {
+            const result = _createUL.apply(this, arguments);
+            const context = this._hzChoiceScreen.bitmap.context;
+            const _fillText = context.fillText;
+            context.fillText = function (text) {
+                if (!TranslationManager.isRawData() && TranslationManager._translationDisableDepth === 0 && TranslationManager._translatedSkipDepth === 0) {
+                    arguments[0] = TranslationManager.translate(text);
+                }
+                return _fillText.apply(this, arguments);
+            };
+            return result;
+        };
+        Game_Interpreter._jtHzChoiceEventPatched = true;
+    }
+
+    //HzExState.js
+    //MV
+    function patch_HzExState() {
+        if (
+            PluginManager._scripts.indexOf('HzExState') < 0 ||
+            Window_BattleLog._jtHzExStatePatched
+        ) return;
+        const _wrapRaw = function (prototype, method) {
+            const ori = prototype[method];
+            if (typeof ori !== 'function') return;
+            prototype[method] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        };
+        ['displayAddedStates', 'displayRemovedStates', 'displayCurrentState'].forEach(method => {
+            _wrapRaw(Window_BattleLog.prototype, method);
+        });
+        ['showAddedStates', 'showRemovedStates'].forEach(method => {
+            _wrapRaw(Game_Actor.prototype, method);
+        });
+        Window_BattleLog._jtHzExStatePatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -14972,6 +15052,11 @@
     //1.03
     //MV
     //possible retrans
+
+    //ExternMessage.js
+    //1.3.12
+    //MV
+    //possible mismatch after command removal
 
     //#endregion
 
@@ -15370,6 +15455,9 @@
         patch_TYA_FixTurnEndProcess();
         patch_YKNR_StringInterpolation();
         patch_YKNR_SlideInformation();
+        patch_HzTalk();
+        patch_HzChoiceEvent();
+        patch_HzExState();
     };
     //#endregion
 
