@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.42.05.2 yamachan(RTK/RTK1) MV plugins support
+ * @patch ver 0.43.05.2 Taku Aoi/Lunatlazur(Lunatlazur) MV plugins primary support
+ *        ver 0.42.05.2 yamachan(RTK/RTK1) MV plugins support
  *        ver 0.41.10.5 HimeWorks/Hime(HIME) plugins primary support
  *        ver 0.40.05.3 hiz/ひず(Hz) MV plugins primary support
  *        ver 0.39.10.2 yakinori/焼きノリ(YKNR) plugins support, disable when necessary
@@ -14941,6 +14942,66 @@
         RTK._jtRTK1_Option_EnJaPatched = true;
     }
 
+    //Lunatlazur_ActorNameWindow.js
+    //1.1.0
+    //MV
+    function patch_Lunatlazur_ActorNameWindow() {
+        if (
+            PluginManager._scripts.indexOf('Lunatlazur_ActorNameWindow') < 0 ||
+            Window_Message._jtLunatlazur_ActorNameWindowPatched
+        ) return;
+        ['actorName', 'partyMemberName'].forEach(method => {
+            const ori = Window_Message.prototype[method];
+            Window_Message.prototype[method] = function () {
+                const text = ori.apply(this, arguments);
+                if (TranslationManager._CECDepth > 0 && !TranslationManager.isRawData() && TranslationManager._translationDisableDepth === 0 && TranslationManager._translatedSkipDepth === 0) {
+                    return TranslationManager.translate(text);
+                }
+                return text;
+            };
+        });
+        const _createSW = Window_Message.prototype.createSubWindows;
+        Window_Message.prototype.createSubWindows = function () {
+            const result = _createSW.apply(this, arguments);
+            const _nameW = this._nameWindow;
+            if (!_nameW || typeof _nameW.processActorName !== 'function') return result;
+            const prototype = Object.getPrototypeOf(_nameW);
+            if (!prototype._jtANWPatched) {
+                const _refresh = prototype.refresh;
+                prototype.refresh = function () {
+                    return TranslationManager.skipPluginTrans(() => _refresh.apply(this, arguments));
+                };
+                prototype._jtANWPatched = true;
+            }
+            return result;
+        };
+        Window_Message._jtLunatlazur_ActorNameWindowPatched = true;
+    }
+
+    //Lunatlazur_BackLog.js
+    //1.1.0
+    //MV
+    function patch_Lunatlazur_BackLog() {
+        if (
+            PluginManager._scripts.indexOf('Lunatlazur_BackLog') < 0 ||
+            Scene_Map._jtLunatlazur_BackLogPatched
+        ) return;
+        const _createDO = Scene_Map.prototype.createDisplayObjects;
+        Scene_Map.prototype.createDisplayObjects = function () {
+            const result = _createDO.apply(this, arguments);
+            const _backlogW = this._backLogWindow;
+            if (_backlogW && typeof _backlogW.drawRows === 'function' && !_backlogW._jtBLPatched) {
+                const _drawRows = _backlogW.drawRows;
+                _backlogW.drawRows = function () {
+                    return TranslationManager.skipPluginTrans(() => _drawRows.apply(this, arguments));
+                };
+                _backlogW._jtBLPatched = true;
+            }
+            return result;
+        };
+        Scene_Map._jtLunatlazur_BackLogPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -15253,6 +15314,11 @@
     //1.15
     //MV
     //same as above
+
+    //Lunatlazur_ResumableMessagePosition.js
+    //1.0.0
+    //MV
+    //possible retrans
 
     //#endregion
 
@@ -15661,6 +15727,8 @@
         patch_HIME_DisabledChoiceConditions();
         patch_RTK1_Core();
         patch_RTK1_Option_EnJa();
+        patch_Lunatlazur_ActorNameWindow();
+        patch_Lunatlazur_BackLog();
     };
     //#endregion
 
