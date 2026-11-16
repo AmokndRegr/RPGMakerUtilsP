@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.41.10.5 HimeWorks/Hime(HIME) plugins primary support
+ * @patch ver 0.42.05.2 yamachan(RTK/RTK1) MV plugins support
+ *        ver 0.41.10.5 HimeWorks/Hime(HIME) plugins primary support
  *        ver 0.40.05.3 hiz/ひず(Hz) MV plugins primary support
  *        ver 0.39.10.2 yakinori/焼きノリ(YKNR) plugins support, disable when necessary
  *        ver 0.38.05.4 tyanosuke/茶の助/三軒茶屋（仮）(TYA) MV plugins primary support
@@ -1246,6 +1247,11 @@
         JsonEx._jtMakeDeepCopyPatched = true;
     }
 
+    //highly likely incompatible w/ DynamicDatabase
+    function isRTKOptionEnJaActive() {
+        return Utils.RPGMAKER_NAME === "MV" && typeof RTK !== "undefined" && !!RTK.EJ;
+    }
+
     function patch_GameActorNameFields() {
         if (Game_Actor._jtNameFieldPatched) return;
 
@@ -1253,7 +1259,10 @@
         Game_Actor.prototype.setup = function (actorId) {
             TranslationManager.fetchRawData(() => {
                 return _Game_Actor_setup.call(this, actorId);
-            })
+            });
+
+            if (isRTKOptionEnJaActive()) return;
+
             //fishy in vanilla setup sequence
             //ref DynamicBattlerParam
 
@@ -1279,7 +1288,7 @@
         const _DataManager_extractSaveContents = DataManager.extractSaveContents;
         DataManager.extractSaveContents = function (contents) {
             _DataManager_extractSaveContents.call(this, contents);
-
+            if (isRTKOptionEnJaActive()) return;
             if (!$gameActors || !$gameActors._data || !$dataActors) return;
 
             const actors = $gameActors && $gameActors._data;
@@ -14862,6 +14871,76 @@
         Game_Interpreter._jtHIME_DisabledChoiceConditionsPatched = true;
     }
 
+    //RTK1_Core.js
+    //1.16
+    //MV
+    function patch_RTK1_Core() {
+        if (
+            typeof RTK === 'undefined' ||
+            typeof RTK.sortName !== 'function' ||
+            typeof RTK.cloneObject !== 'function' ||
+            !Array.isArray(RTK._inits) ||
+            RTK._jtRTK1_CorePatched
+        ) return;
+        if (!RTK._ready && RTK._lang === 0) {
+            RTK._inits.unshift(function () {
+                RTK._lang = TranslationManager.fetchRawData(function () {
+                    return !$dataSystem.terms.basic[0].match(/^[\s!-~]+$/) || !$dataSystem.terms.commands[0].match(/^[\s!-~]+$/) ? 1 : 0;
+                });
+            });
+        }
+        if (RTK.EJ && !RTK._ready) {
+            RTK._inits.forEach(function (callback, index) {
+                if (typeof callback !== 'function') return;
+                RTK._inits[index] = function () {
+                    return TranslationManager.fetchRawData(() => callback.apply(this, arguments));
+                };
+            });
+        }
+        const _sortN = RTK.sortName;
+        RTK.sortName = function () {
+            return TranslationManager.fetchRawData(() => _sortN.apply(this, arguments));
+        };
+        const _cloneO = RTK.cloneObject;
+        RTK.cloneObject = function () {
+            return TranslationManager.fetchRawData(() => _cloneO.apply(this, arguments));
+        };
+        RTK._jtRTK1_CorePatched = true;
+    }
+
+    //RTK1_Option_EnJa.js
+    //1.13
+    //MV
+    //not quite confident in this
+    //i don get the point of ori plugin in the 1st place
+    //also terms left unhandled
+    function patch_RTK1_Option_EnJa() {
+        if (
+            !isRTKOptionEnJaActive() ||
+            RTK._jtRTK1_Option_EnJaPatched
+        ) return;
+
+        //is this an userspcae func tho
+        const _writeTB = RTK.EJ.writeTranslationBase;
+        if (typeof _writeTB === 'function') {
+            RTK.EJ.writeTranslationBase = function () {
+                return TranslationManager.fetchRawData(() => _writeTB.apply(this, arguments));
+            };
+        }
+
+        ['actorName', 'partyMemberName'].forEach(method => {
+            const ori = Window_Base.prototype[method];
+            Window_Base.prototype[method] = function () {
+                const text = ori.apply(this, arguments);
+                if (TranslationManager._CECDepth > 0 && !TranslationManager.isRawData() && TranslationManager._translationDisableDepth === 0) {
+                    return TranslationManager.translate(text);
+                }
+                return text;
+            };
+        });
+        RTK._jtRTK1_Option_EnJaPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -15164,6 +15243,16 @@
     //1.2
     //MV
     //new display text introduced
+
+    //RTK1_Composite.js
+    //1.18
+    //MV
+    //possible retrans
+
+    //RTK1_Shop.js
+    //1.15
+    //MV
+    //same as above
 
     //#endregion
 
@@ -15570,6 +15659,8 @@
         patch_HIME_TargetAnyScope();
         patch_HIME_CustomPageConditions();
         patch_HIME_DisabledChoiceConditions();
+        patch_RTK1_Core();
+        patch_RTK1_Option_EnJa();
     };
     //#endregion
 
