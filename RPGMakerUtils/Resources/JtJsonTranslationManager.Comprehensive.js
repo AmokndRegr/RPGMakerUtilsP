@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.40.05.3 hiz/ひず(Hz) MV plugins primary support
+ * @patch ver 0.41.10.5 HimeWorks/Hime(HIME) plugins primary support
+ *        ver 0.40.05.3 hiz/ひず(Hz) MV plugins primary support
  *        ver 0.39.10.2 yakinori/焼きノリ(YKNR) plugins support, disable when necessary
  *        ver 0.38.05.4 tyanosuke/茶の助/三軒茶屋（仮）(TYA) MV plugins primary support
  *        ver 0.37.05.2 riru/管理者：riru/ガラス細工の夢幻(riru) MV plugins primary support
@@ -14760,6 +14761,107 @@
         Window_BattleLog._jtHzExStatePatched = true;
     }
 
+    //HIME_EnemyLevels.js
+    //1.4
+    //MV
+    function patch_HIME_EnemyLevels() {
+        if (
+            typeof Imported === 'undefined' ||
+            !Imported.EnemyLevels ||
+            typeof TH === 'undefined' ||
+            !TH.EnemyLevels ||
+            Game_Enemy._jtHIME_EnemyLevelsPatched
+        ) return;
+        const _originalN = Game_Enemy.prototype.originalName;
+        Game_Enemy.prototype.originalName = function () {
+            return TranslationManager.fetchRawData(() => _originalN.apply(this, arguments));
+        };
+        Game_Enemy._jtHIME_EnemyLevelsPatched = true;
+    }
+
+    //HIME_InstanceActors.js
+    //1.1
+    //MV
+    function patch_HIME_InstanceActors() {
+        if (
+            typeof InstanceManager === 'undefined' ||
+            typeof InstanceManager.loadActors !== 'function' ||
+            InstanceManager._jtHIME_InstanceActorsPatched
+        ) return;
+        const _loadA = InstanceManager.loadActors;
+        InstanceManager.loadActors = function (contents) {
+            const result = _loadA.apply(this, arguments);
+            contents.instanceActors.forEach(actor => {
+                ['name', 'nickname', 'profile'].forEach(key => {
+                    if (typeof actor[key] === 'string') TranslationManager.translateDataField(actor, key);
+                });
+            });
+            return result;
+        };
+        InstanceManager._jtHIME_InstanceActorsPatched = true;
+    }
+
+    //HIME_TargetAnyScope.js
+    //1.0
+    //MV/MZ
+    function patch_HIME_TargetAnyScope() {
+        if (
+            typeof Window_BattleAll === 'undefined' ||
+            typeof Window_BattleAll.prototype.drawItem !== 'function' ||
+            Window_BattleAll._jtHIME_TargetAnyScopePatched
+        ) return;
+        const _drawI = Window_BattleAll.prototype.drawItem;
+        Window_BattleAll.prototype.drawItem = function () {
+            if (TranslationManager.isRawData() || TranslationManager._translationDisableDepth > 0 || TranslationManager._translatedSkipDepth > 0) {
+                return _drawI.apply(this, arguments);
+            }
+            return TranslationManager.fetchRawData(() => _drawI.apply(this, arguments));
+        };
+        Window_BattleAll._jtHIME_TargetAnyScopePatched = true;
+    }
+
+    //HIME_CustomPageConditions.js
+    //1.6
+    //MZ
+    function patch_HIME_CustomPageConditions() {
+        if (
+            typeof TH === 'undefined' ||
+            !TH.CustomPageConditions ||
+            typeof PageManager === 'undefined' ||
+            typeof Game_PageInterpreter === 'undefined' ||
+            typeof PageManager.conditionsMet !== 'function' ||
+            PageManager._jtHIME_CustomPageConditionsPatched
+        ) return;
+        const _conditionsM = PageManager.conditionsMet;
+        PageManager.conditionsMet = function () {
+            return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _conditionsM.apply(this, arguments)));
+        };
+        PageManager._jtHIME_CustomPageConditionsPatched = true;
+    }
+
+    //HIME_DisabledChoiceConditions.js
+    //1.4
+    //MZ
+    function patch_HIME_DisabledChoiceConditions() {
+        if (
+            typeof Imported === 'undefined' ||
+            !Imported.DisabledChoiceConditions ||
+            typeof Game_Interpreter.prototype.disable_choice !== 'function' ||
+            Game_Interpreter._jtHIME_DisabledChoiceConditionsPatched
+        ) return;
+        const _disableC = Game_Interpreter.prototype.disable_choice;
+        Game_Interpreter.prototype.disable_choice = function () {
+            return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _disableC.apply(this, arguments)));
+        };
+        if (typeof window.disable_choice === 'function') {
+            const _globalDC = window.disable_choice;
+            window.disable_choice = function () {
+                return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _globalDC.apply(this, arguments)));
+            };
+        }
+        Game_Interpreter._jtHIME_DisabledChoiceConditionsPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -15057,6 +15159,11 @@
     //1.3.12
     //MV
     //possible mismatch after command removal
+
+    //HIME_GridCore.js
+    //1.2
+    //MV
+    //new display text introduced
 
     //#endregion
 
@@ -15458,6 +15565,11 @@
         patch_HzTalk();
         patch_HzChoiceEvent();
         patch_HzExState();
+        patch_HIME_EnemyLevels();
+        patch_HIME_InstanceActors();
+        patch_HIME_TargetAnyScope();
+        patch_HIME_CustomPageConditions();
+        patch_HIME_DisabledChoiceConditions();
     };
     //#endregion
 
