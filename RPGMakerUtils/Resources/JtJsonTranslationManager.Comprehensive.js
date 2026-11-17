@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.45.05.2 Suppon MV plugins primary support
+ * @patch ver 0.46.10.2 misty/misty_rain/Anti-Belphetan/ミスティ/アンチベルフェタン plugins primary support
+ *        ver 0.45.05.2 Suppon MV plugins primary support
  *        ver 0.44.05.1 AMAGAMI/ina-amagami/天神いな MV plugins primary support
  *        ver 0.43.05.2 Taku Aoi/Lunatlazur/あおいたく(Lunatlazur) MV plugins primary support
  *        ver 0.42.05.2 yamachan/Toshio Yamashita(RTK/RTK1) MV plugins support
@@ -56,7 +57,7 @@
  * @known compatible plugins
  *  しおいぬ/co_inu(PD); サンシロ/rev2nym/sanshiro(SAN); 坂本昌一郎/Shoichiro Sakamoto/sound sepher(SSEP);
  *  さうと/shirakamisauto; ゆわか/yuwaka; うたかたの夢跡/utakata;
- *  ここからリスポーン/Naoya/ibakip; Baizan/into_vision/バイザン
+ *  ここからリスポーン/Naoya/ibakip; Baizan/into_vision/バイザン; アクマの脳髄/河原 つつみ/akunou/tsutumi(AKUNOU)
  *
  * @help
  * This plugin loads a 'translations.json' file from the 'www' folder and uses it to translate various text strings in the game.
@@ -15065,6 +15066,48 @@
         Window_Message._jtSupponTextFilterPatched = true;
     }
 
+    //AB_Navigation.js
+    //1.0.1
+    //MZ
+    function patch_AB_Navigation() {
+        if (
+            typeof Spriteset_Map.prototype.updateNavigation !== 'function' ||
+            Spriteset_Map._jtAB_NavigationPatched
+        ) return;
+        const _updateN = Spriteset_Map.prototype.updateNavigation;
+        Spriteset_Map.prototype.updateNavigation = function () {
+            return TranslationManager.fetchRawData(() => _updateN.apply(this, arguments));
+        };
+        Spriteset_Map._jtAB_NavigationPatched = true;
+    }
+
+    //AB_StateComboSkill.js
+    //1.0.0
+    //MZ
+    function patch_AB_StateComboSkill() {
+        if (
+            typeof Game_Action.prototype.itemComboEffectDropItem !== 'function' ||
+            typeof Game_Action.prototype.itemComboEffectDropGold !== 'function' ||
+            typeof BattleManager.pushText !== 'function' ||
+            Game_Action._jtAB_StateComboSkillPatched
+        ) return;
+        let rewardDisplayDepth = 0;
+        ['itemComboEffectDropItem', 'itemComboEffectDropGold'].forEach(method => {
+            const ori = Game_Action.prototype[method];
+            Game_Action.prototype[method] = function () {
+                rewardDisplayDepth++;
+                try { return ori.apply(this, arguments); }
+                finally { rewardDisplayDepth--; }
+            };
+        });
+        const _pushT = BattleManager.pushText;
+        BattleManager.pushText = function (text) {
+            if (rewardDisplayDepth > 0 && typeof text === 'string') TranslationManager._translatedSet.add(text);
+            return _pushT.apply(this, arguments);
+        };
+        Game_Action._jtAB_StateComboSkillPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -15805,6 +15848,8 @@
         patch_RetroNameInput();
         patch_SupponChangeTileId();
         patch_SupponTextFilter();
+        patch_AB_Navigation();
+        patch_AB_StateComboSkill();
     };
     //#endregion
 
