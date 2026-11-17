@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.47.10.1 Ahina/ユーザー/安比奈 plugins primary support
+ * @patch ver 0.48.05.2 kuroame/くろあめ/くろあめ工房 MZ plugins primary support
+ *        ver 0.47.10.1 Ahina/ユーザー/安比奈(AP) plugins primary support
  *        ver 0.46.10.2 misty/misty_rain/Anti-Belphetan/ミスティ/アンチベルフェタン plugins primary support
  *        ver 0.45.05.2 Suppon MV plugins primary support
  *        ver 0.44.05.1 AMAGAMI/ina-amagami/天神いな MV plugins primary support
@@ -15125,6 +15126,38 @@
         Window_MajiangMessage._jtAP1S_MajiangWindowsPatched = true;
     }
 
+    //LastMapXYandIdMemory.js
+    //0.9.0
+    //MZ
+    function patch_LastMapXYandIdMemory() {
+        if (
+            PluginManager._scripts.indexOf('LastMapXYandIdMemory') < 0 ||
+            Game_Interpreter._jtLastMapXYandIdMemoryPatched
+        ) return;
+        const _cmd201 = Game_Interpreter.prototype.command201;
+        //only thingy there...
+        Game_Interpreter.prototype.command201 = function () {
+            return TranslationManager.fetchRawData(() => _cmd201.apply(this, arguments));
+        };
+        Game_Interpreter._jtLastMapXYandIdMemoryPatched = true;
+    }
+
+    //BattleEffectPopup_ExtraCritical_Attachment.js
+    //0.9.0
+    //MZ
+    function patch_BattleEffectPopup_ExtraCritical_Attachment() {
+        if (
+            PluginManager._scripts.indexOf('BattleEffectPopup_ExtraCritical_Attachment') < 0 ||
+            Game_ActionResult._jtBattleEffectPopup_ExtraCritical_AttachmentPatched
+        ) return;
+        const _findRP = Game_ActionResult.prototype.findResultPopup;
+        Game_ActionResult.prototype.findResultPopup = function () {
+            if (!this.critical()) return _findRP.apply(this, arguments);
+            return TranslationManager.fetchRawData(() => _findRP.apply(this, arguments));
+        };
+        Game_ActionResult._jtBattleEffectPopup_ExtraCritical_AttachmentPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -15452,6 +15485,11 @@
     //SupponRandomEnemyEmergence.js
     //MV
     //another enemy name retrans
+
+    //ExtraCritical_CriticalFlavorText.js
+    //0.9.0
+    //MZ
+    //2 complicated 4 retrans
 
     //#endregion
 
@@ -15868,6 +15906,8 @@
         patch_AB_Navigation();
         patch_AB_StateComboSkill();
         patch_AP1S_MajiangWindows();
+        patch_LastMapXYandIdMemory();
+        patch_BattleEffectPopup_ExtraCritical_Attachment();
     };
     //#endregion
 
