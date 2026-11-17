@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.49.10.1 Tsukimi/ツキミ plugins primary support
+ * @patch ver 0.50.10.5 unagiootoro/unagi ootoro/うなぎおおとろ plugins primary support
+ *        ver 0.49.10.1 Tsukimi/ツキミ plugins primary support
  *        ver 0.48.05.2 kuroame/くろあめ/くろあめ工房 MZ plugins primary support
  *        ver 0.47.10.1 Ahina/ユーザー/安比奈(AP) plugins primary support
  *        ver 0.46.10.2 misty/misty_rain/Anti-Belphetan/ミスティ/アンチベルフェタン plugins primary support
@@ -15187,6 +15188,161 @@
         Game_Interpreter._jtPictureDragPatched = true;
     }
 
+    //SelfVariable.js
+    //1.5.1
+    //MV/MZ
+    function patch_SelfVariable() {
+        if (
+            typeof SelfVariable === 'undefined' ||
+            !SelfVariable.SelfVariableOrExSwitchUtils ||
+            SelfVariable._jtSelfVariablePatched
+        ) return;
+        const _wrapRaw = function (prototype, method) {
+            const ori = prototype[method];
+            if (typeof ori !== 'function') return;
+            prototype[method] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        };
+        [
+            'isSelfVariable',
+            'isCommonVariable',
+            'isFloatVariable'
+        ].forEach(method => { _wrapRaw(Game_Variables.prototype, method); });
+        [
+            'isExSelfSwitch',
+            'isCommonSwitch'
+        ].forEach(method => { _wrapRaw(Game_Switches.prototype, method); });
+        SelfVariable._jtSelfVariablePatched = true;
+    }
+
+    //SkillTree.js
+    //1.8.2/2.0.0-b1
+    //MV/MZ
+    function patch_SkillTree() {
+        if (
+            typeof SkillTreeClassAlias === 'undefined' ||
+            !SkillTreeClassAlias.Window_NodeOpen ||
+            typeof SkillTreeClassAlias.Window_NodeOpen.prototype.refresh !== 'function' ||
+            SkillTreeClassAlias._jtSkillTreePatched
+        ) return;
+        const _refresh = SkillTreeClassAlias.Window_NodeOpen.prototype.refresh;
+        SkillTreeClassAlias.Window_NodeOpen.prototype.refresh = function () {
+            return TranslationManager.fetchRawData(() => _refresh.apply(this, arguments));
+        };
+        if (SkillTreeClassAlias.Window_SkillTreeNodeInfo && typeof SkillTreeClassAlias.Window_SkillTreeNodeInfo.prototype.drawNeedItems === 'function') {
+            const _drawNI = SkillTreeClassAlias.Window_SkillTreeNodeInfo.prototype.drawNeedItems;
+            SkillTreeClassAlias.Window_SkillTreeNodeInfo.prototype.drawNeedItems = function () {
+                return TranslationManager.fetchRawData(() => _drawNI.apply(this, arguments));
+            };
+        }
+        SkillTreeClassAlias._jtSkillTreePatched = true;
+    }
+
+    //QuestSystem.js
+    //1.7.0
+    //MV/MZ
+    //<newpage> might introduces mismatch
+    function patch_QuestSystem() {
+        if (
+            typeof QuestSystem === "undefined" ||
+            !QuestSystem.RewardWindowDrawer ||
+            !QuestSystem.TextDrawer ||
+            QuestSystem._jtQuestSystemPatched
+        ) return;
+        const _drawRTW = QuestSystem.RewardWindowDrawer.prototype.drawRewardToWindow;
+        if (typeof _drawRTW === 'function') {
+            QuestSystem.RewardWindowDrawer.prototype.drawRewardToWindow = function () {
+                return TranslationManager.fetchRawData(() => _drawRTW.apply(this, arguments));
+            };
+        }
+        const _isTT = QuestSystem.TextDrawer.prototype.isTextTurn;
+        if (typeof _isTT === 'function') {
+            QuestSystem.TextDrawer.prototype.isTextTurn = function () {
+                return TranslationManager.skipPluginTrans(() => _isTT.apply(this, arguments));
+            };
+        }
+        QuestSystem._jtQuestSystemPatched = true;
+    }
+
+    //DotMoveSystem_DecideTriggerEx.js
+    //1.1.1
+    //MV
+    function patch_DotMoveSystem_DecideTriggerEx() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof DotMoveSystem === 'undefined' ||
+            !DotMoveSystem.DecideTriggerEx ||
+            typeof DotMoveSystem.DecideTriggerEx.Window_Popup !== 'function' ||
+            Window_Base._jtDotMoveSystem_DecideTriggerExPatched
+        ) return;
+        const _processNC = Window_Base.prototype.processNormalCharacter;
+        Window_Base.prototype.processNormalCharacter = function () {
+            return TranslationManager.skipPluginTrans(() => _processNC.apply(this, arguments));
+        };
+        Window_Base._jtDotMoveSystem_DecideTriggerExPatched = true;
+    }
+
+    //CreateMagicSystem.js
+    //1.0
+    //MV
+    function patch_CreateMagicSystem() {
+        if (
+            PluginManager._scripts.indexOf('CreateMagicSystem') < 0 ||
+            typeof $magics === 'undefined' ||
+            typeof Scene_Menu.prototype.commandMagicList !== 'function' ||
+            DataManager._jtCreateMagicSystemPatched
+        ) return;
+        const _createGO = DataManager.createGameObjects;
+        DataManager.createGameObjects = function () {
+            const result = _createGO.apply(this, arguments);
+            if (!$magics) return result;
+            const prototype = Object.getPrototypeOf($magics);
+            if (prototype._jtCMSPatched) return result;
+            ['_searchSkill', '_createMagic'].forEach(method => {
+                const ori = prototype[method];
+                prototype[method] = function () {
+                    return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+                };
+            });
+            prototype._jtCMSPatched = true;
+            return result;
+        };
+        const _initialize = Window_Base.prototype.initialize;
+        Window_Base.prototype.initialize = function () {
+            const prototype = Object.getPrototypeOf(this);
+            const name = this.constructor.name;
+            if (name === 'Window_MagicNameEdit' && !prototype._jtCMS_MNEPatched) {
+                ['charWidth', 'drawChar'].forEach(method => {
+                    const ori = prototype[method];
+                    prototype[method] = function () {
+                        return TranslationManager.skipPluginTrans(() => ori.apply(this, arguments));
+                    };
+                });
+                prototype._jtCMS_MNEPatched = true;
+            }
+            if (name === 'Window_MagicNameInput' && !prototype._jtCMS_MNIPatched) {
+                const _drawT = prototype.drawText;
+                prototype.drawText = function (text) {
+                    if (typeof text === 'string' && text.length === 1) {
+                        return TranslationManager.skipPluginTrans(() => _drawT.apply(this, arguments));
+                    }
+                    return _drawT.apply(this, arguments);
+                };
+                prototype._jtCMS_MNIPatched = true;
+            }
+            return _initialize.apply(this, arguments);
+        };
+        const _displayA = Window_BattleLog.prototype.displayAction;
+        Window_BattleLog.prototype.displayAction = function (subject, item) {
+            if ($magics && $magics.getArray().indexOf(item) >= 0) {
+                return TranslationManager.fetchRawData(() => _displayA.apply(this, arguments));
+            }
+            return _displayA.apply(this, arguments);
+        };
+        DataManager._jtCreateMagicSystemPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -15938,6 +16094,11 @@
         patch_LastMapXYandIdMemory();
         patch_BattleEffectPopup_ExtraCritical_Attachment();
         patch_PictureDrag();
+        patch_SelfVariable();
+        patch_SkillTree();
+        patch_QuestSystem();
+        patch_DotMoveSystem_DecideTriggerEx();
+        patch_CreateMagicSystem();
     };
     //#endregion
 
