@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.44.05.1 AMAGAMI/ina-amagami/天神いな MV plugins primary support
+ * @patch ver 0.45.05.2 Suppon MV plugins primary support
+ *        ver 0.44.05.1 AMAGAMI/ina-amagami/天神いな MV plugins primary support
  *        ver 0.43.05.2 Taku Aoi/Lunatlazur/あおいたく(Lunatlazur) MV plugins primary support
  *        ver 0.42.05.2 yamachan/Toshio Yamashita(RTK/RTK1) MV plugins support
  *        ver 0.41.10.5 HimeWorks/Hime(HIME) plugins primary support
@@ -15033,6 +15034,37 @@
         Window_NameInput._jtRetroNameInputPatched = true;
     }
 
+    //SupponChangeTileId.js
+    //MV
+    function patch_SupponChangeTileId() {
+        if (
+            typeof Game_Party.prototype.addSupponCTI !== 'function' ||
+            typeof Game_Party.prototype.removeSupponCTI !== 'function' ||
+            Game_Interpreter._jtSupponChangeTileIdPatched
+        ) return;
+        const _pluginC = Game_Interpreter.prototype.pluginCommand;
+        Game_Interpreter.prototype.pluginCommand = function (command, args) {
+            if (command !== 'SupponCTI') return _pluginC.apply(this, arguments);
+            return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _pluginC.apply(this, arguments)));
+        };
+        Game_Interpreter._jtSupponChangeTileIdPatched = true;
+    }
+
+    //SupponTextFilter.js
+    //MV
+    function patch_SupponTextFilter() {
+        if (
+            typeof Window_Message.prototype.initSTF !== 'function' ||
+            typeof Window_Message.prototype.processNormalCharacter !== 'function' ||
+            Window_Message._jtSupponTextFilterPatched
+        ) return;
+        const _processNC = Window_Message.prototype.processNormalCharacter;
+        Window_Message.prototype.processNormalCharacter = function () {
+            return TranslationManager.skipPluginTrans(() => _processNC.apply(this, arguments));
+        };
+        Window_Message._jtSupponTextFilterPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -15356,6 +15388,10 @@
     //AddBattleLogSkillTargetName.js
     //MV
     //possible retrans
+
+    //SupponRandomEnemyEmergence.js
+    //MV
+    //another enemy name retrans
 
     //#endregion
 
@@ -15767,6 +15803,8 @@
         patch_Lunatlazur_ActorNameWindow();
         patch_Lunatlazur_BackLog();
         patch_RetroNameInput();
+        patch_SupponChangeTileId();
+        patch_SupponTextFilter();
     };
     //#endregion
 
