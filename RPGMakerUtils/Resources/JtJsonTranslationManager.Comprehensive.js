@@ -2,11 +2,12 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.43.05.2 Taku Aoi/Lunatlazur(Lunatlazur) MV plugins primary support
- *        ver 0.42.05.2 yamachan(RTK/RTK1) MV plugins support
+ * @patch ver 0.44.05.1 AMAGAMI/ina-amagami/天神いな MV plugins primary support
+ *        ver 0.43.05.2 Taku Aoi/Lunatlazur/あおいたく(Lunatlazur) MV plugins primary support
+ *        ver 0.42.05.2 yamachan/Toshio Yamashita(RTK/RTK1) MV plugins support
  *        ver 0.41.10.5 HimeWorks/Hime(HIME) plugins primary support
  *        ver 0.40.05.3 hiz/ひず(Hz) MV plugins primary support
- *        ver 0.39.10.2 yakinori/焼きノリ(YKNR) plugins support, disable when necessary
+ *        ver 0.39.10.2 yakinori/焼きノリ/まったりツクール雑貨(YKNR) plugins support, disable when necessary
  *        ver 0.38.05.4 tyanosuke/茶の助/三軒茶屋（仮）(TYA) MV plugins primary support
  *        ver 0.37.05.2 riru/管理者：riru/ガラス細工の夢幻(riru) MV plugins primary support
  *        ver 0.36.10.2 villaA/村人Ａ(villaA) plugins limited support
@@ -22,22 +23,22 @@
  *        ver 0.27.10.1 TYPE74RX-T(RX_T) plugins primary support
  *        ver 0.26.10.5 Ayatam plugins limited support
  *        ver 0.25.05.1 gentlawk/BlueRedZone(BMSP) MV plugins primary support
- *        ver 0.24.05.1 Moooty(MT) MV plugins primary support
+ *        ver 0.24.05.1 Moooty/むーてぃ(MT) MV plugins primary support
  *        ver 0.23.05.5 Yami Engine Delta/Dr.Yami(YED) MV plugins primary support
- *        ver 0.22.05.2 Sabakan03(Saba) MV plugins primary support
+ *        ver 0.22.05.2 Sabakan03/さば缶(Saba) MV plugins primary support
  *        ver 0.21.05.5 Mr.H/イロスマRPG製作委員会(IRPP) MV plugins primary support
  *        ver 0.20.10.2 mattuup/まっつＵＰ(MAT) plugins primary support
- *        ver 0.19.05.24 Yana MV plugins support
+ *        ver 0.19.05.24 Yana/yanatsuki_/やな MV plugins support
  *        ver 0.18.05.1 krmbn0576/くらむぼん plugins primary support
  *        ver 0.17.10.14 SomeRanDev(SRD) plugins primary support
  *        ver 0.16.10.2 kido plugins support
- *        ver 0.15.10.24 newrpg(NRP) plugins primary support
+ *        ver 0.15.10.24 newrpg/砂川赳(NRP) plugins primary support
  *        ver 0.14.10.3 Estriole(EST) plugins primary support
  *        ver 0.13.10.6 Galv plugins primary support
  *        ver 0.12.05.10 VisuStella MZ plugins limited support
- *        ver 0.11.10.6 Lulu's Church(LL) plugins primary support
+ *        ver 0.11.10.6 Lulu's Church/ルルの教会(LL) plugins primary support
  *        ver 0.10.05.8 NUUN plugins essential support, paywalled instances omitted
- *        ver 0.9.10.5 Torigoya plugins primary support
+ *        ver 0.9.10.5 Torigoya/鳥小屋プラグイン置き場/Ruたん(Torigoya) plugins primary support
  *        ver 0.8.10.14 DarkPlasma plugins primary support
  *        ver 0.7.05.32 futokoro/フトコロ(FTKR) MV plugins support
  *        ver 0.6.05.17 YEP MV plugins support
@@ -45,14 +46,14 @@
  *        ver 0.4.10.11 MOG plugins primary support
  *        ver 0.3.10.2 mankindGames/マンカインド(MKR) plugins primary support
  *        ver 0.2.10.5 munokura(MNKR) plugins primary support
- *        ver 0.1.10.0 triacontane plugins primary support
+ *        ver 0.1.10.0 triacontane/トリアコンタン plugins primary support
  * @memo    1. Game_Message.newPage rarely used, discard.
  *          2. WishListForFusionItem n NotifyWishList from DarkPlasma may need rework after Torigoya patch.
  *          3. Window_Command.prototype.addCommand trans disabled, old patches review needed.
  *          4. SimpleMsgSideViewMZ related override
  *          5. enemy name in battle retrans? [Window_BattleEnemy.prototype, 'drawItem']/[Window_Help.prototype, 'drawBattler']/[Window_EnemyVisualSelect.prototype, 'updateWindowSize']/[Window_EnemyVisualSelect.prototype, 'refresh']
  * @known compatible plugins
- *  しおいぬ/co_inu(PD); sanshiro(SAN); 坂本昌一郎/Shoichiro Sakamoto/sound sepher(SSEP);
+ *  しおいぬ/co_inu(PD); サンシロ/rev2nym/sanshiro(SAN); 坂本昌一郎/Shoichiro Sakamoto/sound sepher(SSEP);
  *  さうと/shirakamisauto; ゆわか/yuwaka; うたかたの夢跡/utakata;
  *  ここからリスポーン/Naoya/ibakip; Baizan/into_vision/バイザン
  *
@@ -15002,6 +15003,36 @@
         Scene_Map._jtLunatlazur_BackLogPatched = true;
     }
 
+    //RetroNameInput.js
+    //MV
+    //not rlly necessary
+    function patch_RetroNameInput() {
+        if (
+            !Array.isArray(Window_NameInput.RETRO) ||
+            typeof Window_NameInput.prototype.deleteButtonIndex !== 'function' ||
+            typeof Window_NameInput.prototype.okButtonIndex !== 'function' ||
+            Window_NameInput._jtRetroNameInputPatched
+        ) return;
+        const _initialize = Window_NameEdit.prototype.initialize;
+        Window_NameEdit.prototype.initialize = function () {
+            return TranslationManager.fetchRawData(() => _initialize.apply(this, arguments));
+        };
+        ['charWidth', 'drawChar'].forEach(method => {
+            const ori = Window_NameEdit.prototype[method];
+            Window_NameEdit.prototype[method] = function () {
+                return TranslationManager.skipPluginTrans(() => ori.apply(this, arguments));
+            };
+        });
+        const _drawT = Window_NameInput.prototype.drawText;
+        Window_NameInput.prototype.drawText = function (text) {
+            if (typeof text === 'string' && text.length === 1 && this.table()[this._page] === Window_NameInput.RETRO) {
+                return TranslationManager.skipPluginTrans(() => _drawT.apply(this, arguments));
+            }
+            return _drawT.apply(this, arguments);
+        };
+        Window_NameInput._jtRetroNameInputPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -15317,6 +15348,12 @@
 
     //Lunatlazur_ResumableMessagePosition.js
     //1.0.0
+    //MV
+    //possible retrans
+
+    //ExpandMessageVar.js
+    //MV
+    //AddBattleLogSkillTargetName.js
     //MV
     //possible retrans
 
@@ -15729,6 +15766,7 @@
         patch_RTK1_Option_EnJa();
         patch_Lunatlazur_ActorNameWindow();
         patch_Lunatlazur_BackLog();
+        patch_RetroNameInput();
     };
     //#endregion
 
