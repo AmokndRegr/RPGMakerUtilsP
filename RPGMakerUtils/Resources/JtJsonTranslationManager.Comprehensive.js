@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.48.05.2 kuroame/くろあめ/くろあめ工房 MZ plugins primary support
+ * @patch ver 0.49.10.1 Tsukimi/ツキミ plugins primary support
+ *        ver 0.48.05.2 kuroame/くろあめ/くろあめ工房 MZ plugins primary support
  *        ver 0.47.10.1 Ahina/ユーザー/安比奈(AP) plugins primary support
  *        ver 0.46.10.2 misty/misty_rain/Anti-Belphetan/ミスティ/アンチベルフェタン plugins primary support
  *        ver 0.45.05.2 Suppon MV plugins primary support
@@ -15158,6 +15159,34 @@
         Game_ActionResult._jtBattleEffectPopup_ExtraCritical_AttachmentPatched = true;
     }
 
+    //PictureDrag.js
+    //1.0.0
+    //MV
+    function patch_PictureDrag() {
+        if (
+            typeof Game_Screen.prototype.setPictureDraggable !== 'function' ||
+            typeof Sprite_Picture.prototype.updateDrag !== 'function' ||
+            Game_Interpreter._jtPictureDragPatched
+        ) return;
+        const _pluginC = Game_Interpreter.prototype.pluginCommand;
+        const commands = new Set([
+            'P_DRAG', 'ピクチャのドラッグ化',
+            'P_DRAG_REMOVE', 'ピクチャのドラッグ化解除',
+            'P_DRAG_RESTRICT_REGION', 'ピクチャのドラッグ領域制限',
+            'P_DRAG_CALL_CE', 'ピクチャのドラッグトリガーイベント',
+            'P_DRAG_CALL_SWITCH', 'ピクチャのドラッグトリガースイッチ',
+            'P_DRAG_CALL_KEY_BIND', 'ピクチャのドラッグトリガーキーバインド',
+            'P_DRAG_CALL_CE_REMOVE', 'ピクチャのドラッグトリガー解除',
+            'P_DRAG_CALL_CE_REGION', 'ピクチャのドラッグトリガー領域',
+            'P_DRAG_FORCE_RELEASE', 'ピクチャのドラッグ中強制リリース'
+        ]);
+        Game_Interpreter.prototype.pluginCommand = function (command, args) {
+            if (!commands.has(String(command).toUpperCase())) return _pluginC.apply(this, arguments);
+            return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _pluginC.apply(this, arguments)));
+        };
+        Game_Interpreter._jtPictureDragPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -15908,6 +15937,7 @@
         patch_AP1S_MajiangWindows();
         patch_LastMapXYandIdMemory();
         patch_BattleEffectPopup_ExtraCritical_Attachment();
+        patch_PictureDrag();
     };
     //#endregion
 
