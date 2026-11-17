@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.46.10.2 misty/misty_rain/Anti-Belphetan/ミスティ/アンチベルフェタン plugins primary support
+ * @patch ver 0.47.10.1 Ahina/ユーザー/安比奈 plugins primary support
+ *        ver 0.46.10.2 misty/misty_rain/Anti-Belphetan/ミスティ/アンチベルフェタン plugins primary support
  *        ver 0.45.05.2 Suppon MV plugins primary support
  *        ver 0.44.05.1 AMAGAMI/ina-amagami/天神いな MV plugins primary support
  *        ver 0.43.05.2 Taku Aoi/Lunatlazur/あおいたく(Lunatlazur) MV plugins primary support
@@ -15108,6 +15109,22 @@
         Game_Action._jtAB_StateComboSkillPatched = true;
     }
 
+    //AP1S_MajiangWindows.js
+    //v12
+    //MZ
+    function patch_AP1S_MajiangWindows() {
+        if (
+            typeof Window_MajiangMessage === 'undefined' ||
+            typeof Window_MajiangMessage.prototype.battlerNameText !== 'function' ||
+            Window_MajiangMessage._jtAP1S_MajiangWindowsPatched
+        ) return;
+        const _battlerNT = Window_MajiangMessage.prototype.battlerNameText;
+        Window_MajiangMessage.prototype.battlerNameText = function () {
+            return TranslationManager.fetchRawData(() => _battlerNT.apply(this, arguments));
+        };
+        Window_MajiangMessage._jtAP1S_MajiangWindowsPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -15850,6 +15867,7 @@
         patch_SupponTextFilter();
         patch_AB_Navigation();
         patch_AB_StateComboSkill();
+        patch_AP1S_MajiangWindows();
     };
     //#endregion
 
