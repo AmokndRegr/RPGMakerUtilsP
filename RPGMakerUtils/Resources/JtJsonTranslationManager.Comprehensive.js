@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.50.10.5 unagiootoro/unagi ootoro/うなぎおおとろ plugins primary support
+ * @patch ver 0.51.10.13 Souji Kenzaki/剣崎宗二(kz) plugins primary support
+ *        ver 0.50.10.5 unagiootoro/unagi ootoro/うなぎおおとろ plugins primary support
  *        ver 0.49.10.1 Tsukimi/ツキミ plugins primary support
  *        ver 0.48.05.2 kuroame/くろあめ/くろあめ工房 MZ plugins primary support
  *        ver 0.47.10.1 Ahina/ユーザー/安比奈(AP) plugins primary support
@@ -570,12 +571,15 @@
         });
     };
 
-    TranslationManager.copyBoundFields = function (source, target) {
+    //TranslationManager.copyBoundFields = function (source, target) {
+    //excludedProperty used by kzmz_SkillFuser.js only, single property
+    TranslationManager.copyBoundFields = function (source, target, excludedProperty) {
         if (!source || !target) return;
 
         const sourceFields = TranslationManager._dataFieldStates.get(source);
         if (!sourceFields) return;
         sourceFields.forEach(function (field, property) {
+            if (property === excludedProperty) return;
             if (!Object.prototype.hasOwnProperty.call(target, property)) return;
 
             //don handle override property since its never specified as this line put
@@ -681,7 +685,9 @@
         }
         if (!hasMask && this._dict[text]) {
             this._pushRecent(this._dict[text]);
-            return detectStartWhitespace ? leadingSpaces + this._dict[text] : this._dict[text];
+            const result = leadingSpaces + this._dict[text];
+            if (leadingSpaces) this._translatedSet.add(result);
+            return result;
         }
         // If not in the dictionary, try to find partial matches
         let translatedText = text;
@@ -771,6 +777,7 @@
                 */
                 this._translatedSet.add(translatedText);
                 translatedText = detectStartWhitespace ? leadingSpaces + translatedText : translatedText;
+                if (leadingSpaces) this._translatedSet.add(translatedText);
                 this._pushRecent(translatedText);
                 //recent check happens when text hasnt been processed?
             }
@@ -10687,7 +10694,7 @@
         ) return;
         const _getSD = Game_Battler.prototype.getSubstituteData;
         Game_Battler.prototype.getSubstituteData = function () {
-            return TranslationManager.fetchRawData(() => _getSD, apply(this, arguments));
+            return TranslationManager.fetchRawData(() => _getSD.apply(this, arguments));
         };
         Game_Action._jtNRP_SubstitutePatched = true;
     }
@@ -15343,6 +15350,299 @@
         DataManager._jtCreateMagicSystemPatched = true;
     }
 
+    //kz_BattleFont.js
+    //MV
+    function patch_kz_BattleFont() {
+        if (
+            typeof BattleFontEngine === 'undefined' ||
+            typeof Sprite_Damage.prototype.processValueString !== 'function' ||
+            typeof Sprite_Damage.prototype.createChildSpriteText !== 'function' ||
+            Sprite_Damage._jtkz_BattleFontPatched
+        ) return;
+        const _createD = Sprite_Damage.prototype.createDigits;
+        Sprite_Damage.prototype.createDigits = function () {
+            return TranslationManager.skipPluginTrans(() => _createD.apply(this, arguments));
+        };
+        const _processVS = Sprite_Damage.prototype.processValueString;
+        Sprite_Damage.prototype.processValueString = function () {
+            if (TranslationManager._translationDisableDepth > 0 || TranslationManager._translatedSkipDepth > 0 || typeof arguments[0] !== 'string') {
+                return _processVS.apply(this, arguments);
+            }
+            arguments[0] = TranslationManager.translate(arguments[0]);
+            return TranslationManager.skipPluginTrans(() => _processVS.apply(this, arguments));
+        };
+        Sprite_Damage._jtkz_BattleFontPatched = true;
+    }
+
+    //kz_EquipGenerator.js
+    //MV
+    //possible retrans
+    function patch_kz_EquipGenerator() {
+        if (
+            typeof EquipGenerator === 'undefined' ||
+            typeof EquipGenerator.MergeItem !== 'function' ||
+            EquipGenerator._jtkz_EquipGeneratorPatched
+        ) return;
+        const _mergeI = EquipGenerator.MergeItem;
+        EquipGenerator.MergeItem = function () {
+            return TranslationManager.fetchRawData(() => _mergeI.apply(this, arguments));
+        };
+        EquipGenerator._jtkz_EquipGeneratorPatched = true;
+    }
+
+    //kz_MenuStatus.js
+    //1.01
+    //MV
+    function patch_kz_MenuStatus() {
+        const status = Window_MenuStatus.prototype;
+        if (
+            PluginManager._scripts.indexOf('kz_MenuStatus') < 0 ||
+            typeof status.drawStatusPicture !== 'function' ||
+            typeof status.drawStatusGauge !== 'function' ||
+            typeof status.drawStatusText !== 'function' ||
+            Window_MenuStatus._jtkz_MenuStatusPatched
+        ) return;
+        const _drawST = status.drawStatusText;
+        status.drawStatusText = function () {
+            return TranslationManager.fetchRawData(() => _drawST.apply(this, arguments));
+        };
+        Window_MenuStatus._jtkz_MenuStatusPatched = true;
+    }
+
+    //kzmz_MenuStatus.js
+    //1.01
+    //MZ
+    function patch_kzmz_MenuStatus() {
+        if (
+            PluginManager._scripts.indexOf('kzmz_MenuStatus') < 0 ||
+            Window_MenuStatus._jtkzmz_MenuStatusPatched
+        ) return;
+        const status = Window_MenuStatus.prototype;
+        if (typeof status.drawStatusGauge !== 'function' || typeof status.drawStatusText !== 'function') return;
+        const _drawSG = status.drawStatusGauge;
+        status.drawStatusGauge = function () {
+            return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _drawSG.apply(this, arguments)));
+        };
+        const _drawST = status.drawStatusText;
+        status.drawStatusText = function () {
+            return TranslationManager.fetchRawData(() => _drawST.apply(this, arguments));
+        };
+        Window_MenuStatus._jtkzmz_MenuStatusPatched = true;
+    }
+
+    //kz_ItemWindowLocator.js
+    //MV
+    function patch_kz_ItemWindowLocator() {
+        if (
+            PluginManager._scripts.indexOf('kz_ItemWindowLocator') < 0 ||
+            Scene_Item._jtkz_ItemWindowLocatorPatched
+        ) return;
+        //rlly vague definition
+        const _createIW = Scene_Item.prototype.createItemWindow;
+        Scene_Item.prototype.createItemWindow = function () {
+            const result = _createIW.apply(this, arguments);
+            const window = this._itemWindow;
+            if (window && window.constructor.name === 'Window_ItemListEx' && typeof window.createBackSprite === 'function' && typeof window.includes === 'function') {
+                const _includes = window.includes;
+                window.includes = function () {
+                    return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _includes.apply(this, arguments)));
+                };
+            }
+            return result;
+        };
+        Scene_Item._jtkz_ItemWindowLocatorPatched = true;
+    }
+
+    //kzmz_ItemListCustomize.js
+    //1.0.1
+    //MZ
+    function patch_kzmz_ItemListCustomize() {
+        if (
+            PluginManager._scripts.indexOf('kzmz_ItemListCustomize') < 0 ||
+            Scene_Item._jtkzmz_ItemListCustomizePatched
+        ) return;
+        const _addW = Scene_Item.prototype.addWindow;
+        Scene_Item.prototype.addWindow = function (itemWindow) {
+            if (itemWindow === this._itemWindow && itemWindow.constructor.name === 'Window_CustomItemList' &&
+                typeof itemWindow.redrawFromLoading === 'function'
+            ) {
+                const _drawI = itemWindow.drawItem;
+                itemWindow.drawItem = function () {
+                    return TranslationManager.fetchRawData(() => _drawI.apply(this, arguments));
+                };
+                const _CEC = itemWindow.convertEscapeCharacters;
+                itemWindow.convertEscapeCharacters = function () {
+                    if (TranslationManager.isRawData()) {
+                        return TranslationManager.disablePluginTrans(() => _CEC.apply(this, arguments));
+                    }
+                    return _CEC.apply(this, arguments);
+                };
+            }
+            return _addW.apply(this, arguments);
+        };
+        Scene_Item._jtkzmz_ItemListCustomizePatched = true;
+    }
+
+    //kzmz_SkillListCustomize.js
+    //MZ
+    function patch_kzmz_SkillListCustomize() {
+        if (
+            PluginManager._scripts.indexOf('kzmz_SkillListCustomize') < 0 ||
+            typeof ImageManager.loadSkillPics !== 'function' ||
+            Scene_Skill._jtkzmz_SkillListCustomizePatched
+        ) return;
+        const patched = new WeakSet();
+        const _createIW = Scene_Skill.prototype.createItemWindow;
+        Scene_Skill.prototype.createItemWindow = function () {
+            const result = _createIW.apply(this, arguments);
+            const window = this._itemWindow;
+            if (!window || window.constructor.name !== 'Window_CustomSkillList' || typeof window.redrawFromLoading !== 'function') {
+                return result;
+            }
+            const prototype = Object.getPrototypeOf(window);
+            if (patched.has(prototype)) return result;
+            const _drawI = prototype.drawItem;
+            prototype.drawItem = function () {
+                return TranslationManager.fetchRawData(() => _drawI.apply(this, arguments));
+            };
+            const _CEC = prototype.convertEscapeCharacters;
+            prototype.convertEscapeCharacters = function () {
+                if (TranslationManager.isRawData()) {
+                    return TranslationManager.disablePluginTrans(() => _CEC.apply(this, arguments));
+                }
+                return _CEC.apply(this, arguments);
+            };
+            patched.add(prototype);
+            return result;
+        };
+        Scene_Skill._jtkzmz_SkillListCustomizePatched = true;
+    }
+
+    //kzmz_ItemScene.js
+    //1.00
+    //MZ
+    function patch_kzmz_ItemScene() {
+        if (
+            PluginManager._scripts.indexOf('kzmz_ItemScene') < 0 ||
+            Window_ItemList._jtkzmz_ItemScenePatched
+        ) return;
+        const _includes = Window_ItemList.prototype.includes;
+        Window_ItemList.prototype.includes = function () {
+            return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _includes.apply(this, arguments)));
+        };
+        Window_ItemList._jtkzmz_ItemScenePatched = true;
+    }
+
+    //kzmz_Equipslot.js
+    //1.00
+    //MZ
+    function patch_kzmz_Equipslot() {
+        if (
+            typeof Window_EquipSlot === 'undefined' ||
+            PluginManager._scripts.indexOf('kzmz_Equipslot') < 0 ||
+            typeof Window_EquipSlot.prototype.drawStatusPicture !== 'function' ||
+            typeof Window_EquipSlot.prototype.drawStatusText !== 'function' ||
+            Window_EquipSlot._jtkzmz_EquipslotPatched
+        ) return;
+        const _drawI = Window_EquipSlot.prototype.drawItem;
+        Window_EquipSlot.prototype.drawItem = function () {
+            return TranslationManager.fetchRawData(() => _drawI.apply(this, arguments));
+        };
+        Window_EquipSlot._jtkzmz_EquipslotPatched = true;
+    }
+
+    //kzmz_SaveMenu.js
+    //1.01
+    //MZ
+    function patch_kzmz_SaveMenu() {
+        if (
+            PluginManager._scripts.indexOf('kzmz_SaveMenu') < 0 ||
+            typeof Window_SavefileList.prototype.updateDetail !== 'function' ||
+            Window_SavefileList._jtkzmz_SaveMenuPatched
+        ) return;
+        const _wrapRaw = function (prototype, method) {
+            const ori = prototype[method];
+            if (typeof ori !== 'function') return;
+            prototype[method] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        };
+        _wrapRaw(DataManager, 'makeSavefileInfo');
+        _wrapRaw(DataManager, 'saveGlobalInfo');
+        const list = Window_SavefileList.prototype;
+        _wrapRaw(list, 'drawTitle');
+        _wrapRaw(list, 'drawContents');
+        _wrapRaw(list, 'updateDetail');
+        Window_SavefileList._jtkzmz_SaveMenuPatched = true;
+    }
+
+    //kzmz_SkillFuser.js
+    //MZ
+    //possible retrans
+    function patch_kzmz_SkillFuser() {
+        if (
+            PluginManager._scripts.indexOf('kzmz_SkillFuser') < 0 ||
+            typeof Game_Action.prototype.listAllFuseSkill !== 'function' ||
+            Game_Action._jtkzmz_SkillFuserPatched
+        ) return;
+        let _fusion = null;
+        //don like this scope tbf
+        const _item = Game_Action.prototype.item;
+        Game_Action.prototype.item = function () {
+            const previous = _fusion;
+            _fusion = { action: this, source: null };
+            try { return TranslationManager.fetchRawData(() => _item.apply(this, arguments)); }
+            finally { _fusion = previous; }
+        };
+        const _listAFS = Game_Action.prototype.listAllFuseSkill;
+        Game_Action.prototype.listAllFuseSkill = function (originalItem) {
+            const skills = _listAFS.apply(this, arguments);
+            if (_fusion && _fusion.action === this && skills.length) _fusion.source = originalItem;
+            return skills;
+        };
+        const _copyBF = TranslationManager.copyBoundFields;
+        TranslationManager.copyBoundFields = function (source, target) {
+            if (_fusion && _fusion.source === source) {
+                _fusion.source = null;
+                return _copyBF.call(this, source, target, 'description');
+            }
+            return _copyBF.apply(this, arguments);
+        };
+        Game_Action._jtkzmz_SkillFuserPatched = true;
+    }
+
+    //kzmz_LinkActionSkillTurns.js
+    //MZ
+    function patch_kzmz_LinkActionSkillTurns() {
+        if (
+            typeof LinkActionManager === 'undefined' ||
+            LinkActionManager._jtkzmz_LinkActionSkillTurnsPatched
+        ) return;
+        ['createTurnBasedLinkedAction', 'createEndTurnBasedLinkedAction'].forEach(method => {
+            const ori = LinkActionManager[method];
+            if (typeof ori !== 'function') return;
+            LinkActionManager[method] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        });
+        LinkActionManager._jtkzmz_LinkActionSkillTurnsPatched = true;
+    }
+
+    //kzmz_scopeCondition.js
+    //MZ
+    function patch_kzmz_scopeCondition() {
+        if (
+            typeof ScopeManager === 'undefined' ||
+            typeof ScopeManager.fixResultScope !== 'function' ||
+            ScopeManager._jtkzmz_scopeConditionPatched
+        ) return;
+        const _fixRS = ScopeManager.fixResultScope;
+        ScopeManager.fixResultScope = function () {
+            return TranslationManager.fetchRawData(() => _fixRS.apply(this, arguments));
+        };
+        ScopeManager._jtkzmz_scopeConditionPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -16099,6 +16399,19 @@
         patch_QuestSystem();
         patch_DotMoveSystem_DecideTriggerEx();
         patch_CreateMagicSystem();
+        patch_kz_BattleFont();
+        patch_kz_EquipGenerator();
+        patch_kz_MenuStatus();
+        patch_kzmz_MenuStatus();
+        patch_kz_ItemWindowLocator();
+        patch_kzmz_ItemListCustomize();
+        patch_kzmz_SkillListCustomize();
+        patch_kzmz_ItemScene();
+        patch_kzmz_Equipslot();
+        patch_kzmz_SaveMenu();
+        patch_kzmz_SkillFuser();
+        patch_kzmz_LinkActionSkillTurns();
+        patch_kzmz_scopeCondition();
     };
     //#endregion
 
