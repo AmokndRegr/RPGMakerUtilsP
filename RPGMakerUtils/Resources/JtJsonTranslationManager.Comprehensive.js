@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.51.10.13 Souji Kenzaki/剣崎宗二(kz) plugins primary support
+ * @patch ver 0.52.10.3 knt1951/さすらいのトム plugins primary support
+ *        ver 0.51.10.13 Souji Kenzaki/剣崎宗二(kz) plugins primary support
  *        ver 0.50.10.5 unagiootoro/unagi ootoro/うなぎおおとろ plugins primary support
  *        ver 0.49.10.1 Tsukimi/ツキミ plugins primary support
  *        ver 0.48.05.2 kuroame/くろあめ/くろあめ工房 MZ plugins primary support
@@ -15643,6 +15644,56 @@
         ScopeManager._jtkzmz_scopeConditionPatched = true;
     }
 
+    //CommandWindow.js
+    //MV/MZ
+    function patch_CommandWindow() {
+        if (
+            typeof Window_ActorCommand.prototype.cmd_name !== 'function' ||
+            typeof Window_ActorCommand.prototype.setConnandName !== 'function' ||
+            Window_ActorCommand._jtCommandWindowPatched
+        ) return;
+        ['addAttackCommand', 'addGuardCommand', 'addItemCommand'].forEach(method => {
+            const ori = Window_ActorCommand.prototype[method];
+            Window_ActorCommand.prototype[method] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        });
+        Window_ActorCommand._jtCommandWindowPatched = true;
+    }
+
+    //BattleCommandInfo.js
+    //MZ
+    function patch_BattleCommandInfo() {
+        if (
+            typeof Window_PartyCommand.prototype.command_name !== 'function' ||
+            typeof Window_ActorCommand.prototype.command_name !== 'function' ||
+            typeof Scene_Battle.prototype.statusBattleCommandRect !== 'function' ||
+            Window_ActorCommand._jtBattleCommandInfoPatched
+        ) return;
+        //vague plugin
+        [Window_PartyCommand.prototype, Window_ActorCommand.prototype].forEach(prototype => {
+            const _makeCL = prototype.makeCommandList;
+            prototype.makeCommandList = function () {
+                return TranslationManager.fetchRawData(() => _makeCL.apply(this, arguments));
+            };
+        });
+        Window_ActorCommand._jtBattleCommandInfoPatched = true;
+    }
+
+    //ExtendSkillCondition.js
+    //MZ
+    function patch_ExtendSkillCondition() {
+        if (
+            typeof Game_BattlerBase.prototype.checkExecuteScript !== 'function' ||
+            Game_BattlerBase._jtExtendSkillConditionPatched
+        ) return;
+        const _checkES = Game_BattlerBase.prototype.checkExecuteScript;
+        Game_BattlerBase.prototype.checkExecuteScript = function () {
+            return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _checkES.apply(this, arguments)));
+        };
+        Game_BattlerBase._jtExtendSkillConditionPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -15975,6 +16026,27 @@
     //0.9.0
     //MZ
     //2 complicated 4 retrans
+
+    //GiveMeMoney.js
+    //MV
+    //same as above
+
+    //AdditionalDrops.js
+    //MV
+    //same
+
+    //CancelNameInput.js
+    //MZ
+    //edge retrans
+
+    //ExtendBattleMessage.js
+    //MZ
+    //2 complicated 4 retrans
+
+    //LevelUpSE.js
+    //MZ
+    //same
+    //also might not work well with eng as target language
 
     //#endregion
 
@@ -16412,6 +16484,9 @@
         patch_kzmz_SkillFuser();
         patch_kzmz_LinkActionSkillTurns();
         patch_kzmz_scopeCondition();
+        patch_CommandWindow();
+        patch_BattleCommandInfo();
+        patch_ExtendSkillCondition();
     };
     //#endregion
 
