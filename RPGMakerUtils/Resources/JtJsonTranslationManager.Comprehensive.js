@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.52.10.3 knt1951/さすらいのトム plugins primary support
+ * @patch ver 0.53.10.9 Awaya_Matana/あわやまたな(AWY) plugins partial support
+ *        ver 0.52.10.3 knt1951/さすらいのトム plugins primary support
  *        ver 0.51.10.13 Souji Kenzaki/剣崎宗二(kz) plugins primary support
  *        ver 0.50.10.5 unagiootoro/unagi ootoro/うなぎおおとろ plugins primary support
  *        ver 0.49.10.1 Tsukimi/ツキミ plugins primary support
@@ -60,10 +61,12 @@
  *          3. Window_Command.prototype.addCommand trans disabled, old patches review needed.
  *          4. SimpleMsgSideViewMZ related override
  *          5. enemy name in battle retrans? [Window_BattleEnemy.prototype, 'drawItem']/[Window_Help.prototype, 'drawBattler']/[Window_EnemyVisualSelect.prototype, 'updateWindowSize']/[Window_EnemyVisualSelect.prototype, 'refresh']
+ *          6. TextScriptBase.js/PresetText.js not sure how to handle, plus zero usecase seen by far
  * @known compatible plugins
  *  しおいぬ/co_inu(PD); サンシロ/rev2nym/sanshiro(SAN); 坂本昌一郎/Shoichiro Sakamoto/sound sepher(SSEP);
  *  さうと/shirakamisauto; ゆわか/yuwaka; うたかたの夢跡/utakata;
- *  ここからリスポーン/Naoya/ibakip; Baizan/into_vision/バイザン; アクマの脳髄/河原 つつみ/akunou/tsutumi(AKUNOU)
+ *  ここからリスポーン/Naoya/ibakip; Baizan/into_vision/バイザン; アクマの脳髄/河原 つつみ/akunou/tsutumi(AKUNOU);
+ *  Sigureya/effekseer; IdiotException(EXC)
  *
  * @help
  * This plugin loads a 'translations.json' file from the 'www' folder and uses it to translate various text strings in the game.
@@ -15694,6 +15697,252 @@
         Game_BattlerBase._jtExtendSkillConditionPatched = true;
     }
 
+    //RegionCollisionEx.js
+    //1.1.0
+    //MV/MZ
+    function patch_RegionCollisionEx() {
+        if (
+            typeof DataManager.loadMapRCData !== 'function' ||
+            DataManager._jtRegionCollisionExPatched
+        ) return;
+        const _loadMRCD = DataManager.loadMapRCData;
+        DataManager.loadMapRCData = function () {
+            return TranslationManager.fetchRawData(() => _loadMRCD.apply(this, arguments));
+        };
+        DataManager._jtRegionCollisionExPatched = true;
+    }
+
+    //TilesetExMV.js
+    //4.2.0
+    //MV
+    function patch_TilesetExMV() {
+        if (
+            typeof DataManager.loadMapExData !== 'function' ||
+            DataManager._jtTilesetExMVPatched
+        ) return;
+        ['loadMapExData', 'loadMapRCData'].forEach(method => {
+            const ori = DataManager[method];
+            if (typeof ori !== 'function') return;
+            DataManager[method] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        });
+        DataManager._jtTilesetExMVPatched = true;
+    }
+
+    //SwitchStatement.js
+    //1.0.1
+    //MV/MZ
+    function patch_SwitchStatement() {
+        if (
+            PluginManager._scripts.indexOf('SwitchStatement') < 0 ||
+            typeof Game_Interpreter.prototype.switch !== 'function' ||
+            Game_Interpreter._jtSwitchStatementPatched
+        ) return;
+        const _pluginC = Game_Interpreter.prototype.pluginCommand;
+        Game_Interpreter.prototype.pluginCommand = function (command, args) {
+            if (command !== 'switch' && command !== 'switchEval') return _pluginC.apply(this, arguments);
+            return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _pluginC.apply(this, arguments)));
+        };
+        const _switch = Game_Interpreter.prototype.switch;
+        Game_Interpreter.prototype.switch = function (expr) {
+            return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _switch.apply(this, arguments)));
+        };
+        if (Utils.RPGMAKER_NAME === 'MZ') {
+            ['switch', 'switchEval'].forEach(command => {
+                const key = 'SwitchStatement:' + command;
+                const ori = PluginManager._commands[key];
+                if (typeof ori !== 'function') return;
+                PluginManager._commands[key] = function () {
+                    return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => ori.apply(this, arguments)));
+                };
+            });
+        }
+        Game_Interpreter._jtSwitchStatementPatched = true;
+    }
+
+    //RemoveSaveFile.js
+    //1.2.2
+    //MV
+    function patch_RemoveSaveFile() {
+        if (
+            typeof window.Scene_Remove !== 'function' ||
+            Window_SavefileList._jtRemoveSaveFilePatched
+        ) return;
+        const _drawFI = Window_SavefileList.prototype.drawFileId;
+        Window_SavefileList.prototype.drawFileId = function () {
+            return TranslationManager.skipPluginTrans(() => _drawFI.apply(this, arguments));
+        };
+        if (!StorageManager.isLocalMode()) {
+            const _isTGF = DataManager.isThisGameFile;
+            DataManager.isThisGameFile = function () {
+                return TranslationManager.fetchRawData(() => _isTGF.apply(this, arguments));
+            };
+        }
+        Window_SavefileList._jtRemoveSaveFilePatched = true;
+    }
+
+    //SaveListConfirm.js
+    //1.0.0
+    //MV
+    function patch_SaveListConfirm() {
+        if (
+            typeof Scene_File.prototype.openConfirmWindow !== 'function' ||
+            typeof window.Window_Confirm !== 'function' ||
+            StorageManager.isLocalMode() ||
+            DataManager._jtSaveListConfirmPatched
+        ) return;
+        const _isTGF = DataManager.isThisGameFile;
+        DataManager.isThisGameFile = function () {
+            return TranslationManager.fetchRawData(() => _isTGF.apply(this, arguments));
+        };
+        DataManager._jtSaveListConfirmPatched = true;
+    }
+
+    //DeathConditionalState.js
+    //1.2.0
+    //MV/MZ
+    function patch_DeathConditionalState() {
+        if (
+            typeof Game_Unit.prototype.isAnnihilateMembers !== 'function' ||
+            Window_BattleLog._jtDeathConditionalStatePatched
+        ) return;
+        const _displayAS = Window_BattleLog.prototype.displayAddedStates;
+        Window_BattleLog.prototype.displayAddedStates = function () {
+            return TranslationManager.fetchRawData(() => _displayAS.apply(this, arguments));
+        };
+        Window_BattleLog._jtDeathConditionalStatePatched = true;
+    }
+
+    //SimpleTeleportation.js
+    //1.0.2
+    //MZ
+    function patch_SimpleTeleportation() {
+        if (
+            typeof window.Window_TeleportationPointList !== 'function' ||
+            typeof window.Window_TeleportationPointList.prototype.makeItemList !== 'function' ||
+            window.Window_TeleportationPointList._jtSimpleTeleportationPatched
+        ) return;
+        const _makeIL = window.Window_TeleportationPointList.prototype.makeItemList;
+        window.Window_TeleportationPointList.prototype.makeItemList = function () {
+            return TranslationManager.fetchRawData(() => _makeIL.apply(this, arguments));
+        };
+        const _drawT = window.Window_TeleportationPointList.prototype.drawText;
+        window.Window_TeleportationPointList.prototype.drawText = function () {
+            return TranslationManager.skipPluginTrans(() => _drawT.apply(this, arguments));
+        };
+        window.Window_TeleportationPointList._jtSimpleTeleportationPatched = true;
+    }
+
+    //MessageFaceOption.js
+    //4.2.1
+    //MZ
+    function patch_MessageFaceOption() {
+        const prototype = Window_Message.prototype;
+        if (
+            typeof prototype.resetFaceGraphicFlags !== 'function' ||
+            typeof prototype.changeFaceImage !== 'function' ||
+            Window_Message._jtMessageFaceOptionPatched
+        ) return;
+        function findFaceFiles(text) {
+            const pattern = /[\\\x1b]{2}|[\\\x1b]C?FI\[([^,\\\x1b\]\r\n]+),[ \t]*\d+[ \t]*\]/gi;
+            const files = [];
+            let match;
+            while ((match = pattern.exec(text))) {
+                if (!match[1]) continue;
+                const start = match.index + match[0].indexOf('[') + 1;
+                files.push({
+                    command: match[0], range: [start, start + match[1].length]
+                });
+            }
+            return files;
+        };
+        let pendingMsg = null;
+        const _CEC = prototype.convertEscapeCharacters;
+        prototype.convertEscapeCharacters = function (text) {
+            if (typeof text !== 'string' || TranslationManager._translationDisableDepth > 0 || TranslationManager._translatedSkipDepth > 0) {
+                return _CEC.apply(this, arguments);
+            }
+            const files = findFaceFiles(text);
+            if (files.length === 0) return _CEC.apply(this, arguments);
+            const previous = pendingMsg;
+            pendingMsg = { text, files };
+            try { return _CEC.apply(this, arguments); }
+            finally { pendingMsg = previous; }
+        };
+        const _translate = TranslationManager.translate;
+        TranslationManager.translate = function (text, detectStartWhitespace, times, cache, mask) {
+            if (!pendingMsg || text !== pendingMsg.text) return _translate.apply(this, arguments);
+            const files = pendingMsg.files;
+            pendingMsg = null;
+            const existingMask = Array.isArray(mask) ? mask : [];
+            const direct = this._dict && this._dict[text];
+            if (existingMask.length === 0 && typeof direct === 'string' && direct) {
+                const translatedFiles = findFaceFiles(direct);
+                if (translatedFiles.length === files.length && files.every((file, index) => file.command === translatedFiles[index].command)) {
+                    return _translate.apply(this, arguments);
+                }
+            }
+            const protectedRanges = existingMask.concat(files.map(file => file.range));
+            return _translate.call(this, text, detectStartWhitespace, times, cache, protectedRanges);
+        };
+        Window_Message._jtMessageFaceOptionPatched = true;
+    }
+
+    //AudioControlCharacter.js
+    //1.0.1
+    //MZ
+    function patch_AudioControlCharacter() {
+        const prototype = Window_Message.prototype;
+        if (
+            PluginManager._scripts.indexOf('AudioControlCharacter') < 0 ||
+            Window_Message._jtAudioControlCharacterPatched
+        ) return;
+        function findAudioBlocks(text) {
+            const pattern = /[\\\x1b]{2}|([\\\x1b](?:BGM|BGS|ME|SE)\[[^\]\r\n\u2028\u2029]+\])/gi;
+            const blocks = [];
+            let match;
+            while ((match = pattern.exec(text))) {
+                if (!match[1]) continue;
+                blocks.push({
+                    command: match[0], range: [match.index, pattern.lastIndex]
+                });
+            }
+            return blocks;
+        };
+        function keepsAudioBlocks(text, blocks) {
+            const translatedBlocks = findAudioBlocks(text);
+            return translatedBlocks.length === blocks.length && blocks.every((block, index) => block.command === translatedBlocks[index].command);
+        };
+        let pendingMsg = null;
+        const _CEC = prototype.convertEscapeCharacters;
+        prototype.convertEscapeCharacters = function (text) {
+            if (typeof text !== 'string' || TranslationManager._translationDisableDepth > 0 || TranslationManager._translatedSkipDepth > 0) {
+                return _CEC.apply(this, arguments);
+            }
+            const blocks = findAudioBlocks(text);
+            if (!blocks.length) return _CEC.apply(this, arguments);
+            const previous = pendingMsg;
+            pendingMsg = { text, blocks };
+            try { return _CEC.apply(this, arguments); }
+            finally { pendingMsg = previous; }
+        };
+        const _translate = TranslationManager.translate;
+        TranslationManager.translate = function (text, detectStartWhitespace, times, cache, mask) {
+            if (!pendingMsg || text !== pendingMsg.text) return _translate.apply(this, arguments);
+            const blocks = pendingMsg.blocks;
+            pendingMsg = null;
+            const existingMask = normalizeMask(mask, text.length);
+            const direct = this._dict && this._dict[text];
+            if (existingMask.length === 0 && typeof direct === 'string' && direct && keepsAudioBlocks(direct, blocks)) {
+                return _translate.apply(this, arguments);
+            }
+            const protectedRanges = existingMask.concat(blocks.map(block => block.range));
+            return _translate.call(this, text, detectStartWhitespace, times, cache, protectedRanges);
+        };
+        Window_Message._jtAudioControlCharacterPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -16047,6 +16296,36 @@
     //MZ
     //same
     //also might not work well with eng as target language
+
+    //PresetText.js
+    //1.1.0
+    //MV
+    //same as TextScriptBase.js, not sure how to handle 
+
+    //AssistBranch.js
+    //2.1.0
+    //MV
+    //should be safe in most cases?
+
+    //AutoNamePopup.js
+    //5.1.2
+    //MV
+    //leading _ seems to be recognized by mtool
+
+    //ClassDescriptionMV.js
+    //1.0.0
+    //MV
+    //possible retrans
+
+    //NameInputFix.js
+    //1.0.0
+    //MZ
+    //edge retrans
+
+    //SaveFilePlus.js
+    //2.2.1
+    //MZ
+    //wont crash the game
 
     //#endregion
 
@@ -16487,6 +16766,15 @@
         patch_CommandWindow();
         patch_BattleCommandInfo();
         patch_ExtendSkillCondition();
+        patch_RegionCollisionEx();
+        patch_TilesetExMV();
+        patch_SwitchStatement();
+        patch_RemoveSaveFile();
+        patch_SaveListConfirm();
+        patch_DeathConditionalState();
+        patch_SimpleTeleportation();
+        patch_MessageFaceOption();
+        patch_AudioControlCharacter();
     };
     //#endregion
 
