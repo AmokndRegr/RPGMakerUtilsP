@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.54.10.7 kekee/ケケー(keke) plugins partial support
+ * @patch ver 0.55.10.1 panda/werepanda.jp(PANDA) plugins primary support
+ *        ver 0.54.10.7 kekee/ケケー(keke) plugins partial support
  *        ver 0.53.10.10 Awaya_Matana/あわやまたな(AWY) plugins partial support
  *        ver 0.52.10.3 knt1951/さすらいのトム plugins primary support
  *        ver 0.51.10.13 Souji Kenzaki/剣崎宗二(kz) plugins primary support
@@ -16196,6 +16197,61 @@
         Game_BattlerBase._jtKeke_ParamOverLimitPatched = true;
     }
 
+    //PANDA_RubyText.js
+    //2.0.1
+    //MZ
+    function patch_PANDA_RubyText() {
+        const prototype = Window_Base.prototype;
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof prototype.drawTextRuby !== 'function' ||
+            typeof prototype.isRuby !== 'function' ||
+            Window_Base._jtPANDA_RubyTextPatched
+        ) return;
+
+        function canPreprareDisplay() {
+            return !TranslationManager.isRawData() && TranslationManager._translationDisableDepth === 0 && TranslationManager._translatedSkipDepth === 0;
+        };
+        //better translate it before ruby processing it
+        const _drawT = prototype.drawText;
+        prototype.drawText = function (text) {
+            if (typeof text === 'string' && canPreprareDisplay()) arguments[0] = TranslationManager.translate(text);
+            return TranslationManager.skipPluginTrans(() => _drawT.apply(this, arguments));
+        };
+        const _flushTS = prototype.flushTextState;
+        prototype.flushTextState = function () {
+            return TranslationManager.skipPluginTrans(() => _flushTS.apply(this, arguments));
+        };
+
+        //not sure if its necessary
+        function translateEscapeValue(value) {
+            if (TranslationManager._CECDepth > 0 && !TranslationManager.isRawData() && TranslationManager._translationDisableDepth === 0) return TranslationManager.translate(value);
+            return value;
+        };
+        ['actorName', 'partyMemberName'].forEach(method => {
+            const ori = prototype[method];
+            prototype[method] = function () {
+                return translateEscapeValue(ori.apply(this, arguments));
+            };
+        });
+        const preparedNames = new WeakMap();
+        const _name = Sprite_Name.prototype.name;
+        Sprite_Name.prototype.name = function () {
+            if (preparedNames.has(this)) return preparedNames.get(this);
+            if (!canPreprareDisplay() || !this._battler) return _name.apply(this, arguments);
+            const text = TranslationManager.translate(this._battler.name());
+            return String(text).replace(/\x1e?\{([^{]+?)\|(.*?)\}/g, '$1');
+        };
+        const _redraw = Sprite_Name.prototype.redraw;
+        Sprite_Name.prototype.redraw = function () {
+            if (!canPreprareDisplay()) return TranslationManager.skipPluginTrans(() => _redraw.apply(this, arguments));
+            preparedNames.set(this, this.name());
+            try { return TranslationManager.skipPluginTrans(() => _redraw.apply(this, arguments)); }
+            finally { preparedNames.delete(this); }
+        };
+        Window_Base._jtPANDA_RubyTextPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -16600,6 +16656,16 @@
     //2.1.2
     //MZ
     //pray so that it still works in translated field lel
+
+    //PANDA_ConvertDataName.js
+    //1.0.1
+    //MV
+    //class n troop name not translated
+
+    //PANDA_KeywordColor.js
+    //1.2.0
+    //MV
+    //keyword coloring wont hurt much ig
 
     //#endregion
 
@@ -17056,6 +17122,7 @@
         patch_Keke_LoopBalloon();
         patch_Keke_BasicPack();
         patch_Keke_ParamOverLimit();
+        patch_PANDA_RubyText();
     };
     //#endregion
 
