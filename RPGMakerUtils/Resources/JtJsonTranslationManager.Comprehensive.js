@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.53.10.10 Awaya_Matana/あわやまたな(AWY) plugins partial support
+ * @patch ver 0.54.10.7 kekee/ケケー(keke) plugins partial support
+ *        ver 0.53.10.10 Awaya_Matana/あわやまたな(AWY) plugins partial support
  *        ver 0.52.10.3 knt1951/さすらいのトム plugins primary support
  *        ver 0.51.10.13 Souji Kenzaki/剣崎宗二(kz) plugins primary support
  *        ver 0.50.10.5 unagiootoro/unagi ootoro/うなぎおおとろ plugins primary support
@@ -16030,6 +16031,171 @@
         Game_System._jtPresetTextPatched = true;
     }
 
+    //Keke_FreeAnime.js
+    //1.4.5
+    //MZ
+    function patch_Keke_FreeAnime() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof BattleManager.doFreeAnimeSkillKe !== 'function' ||
+            typeof PluginManager._commands['Keke_FreeAnime:アニメ表示-マップ'] !== 'function' ||
+            typeof PluginManager._commands['Keke_FreeAnime:アニメ表示-バトル'] !== 'function' ||
+            BattleManager._jtKeke_FreeAnimePatched
+        ) return;
+
+        function _wrapRaw(owner, method) {
+            const ori = owner[method];
+            owner[method] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        };
+        function needsRawMove(pack) {
+            if (!pack || !pack.num || !pack.tages || !pack.posData || pack.moveTage) return false;
+            const tages = pack.tages;
+            if ((!pack.moveTime && !tages['移動時間']) ||
+                tages['移動先画面X'] || tages['移動先画面Y']
+            ) return false;
+            if (pack.posData.posType === 'battler') return !!(tages['移動先アクター-名前'] || tages['移動先エネミー-名前']);
+            // v[id] might also include ac[id]
+            return /(?:ac|v)\[\d+\]/i.test(tages['移動先キャラ-名前'] || '');
+        };
+        function withRawPackMoves(packField, updating, run) {
+            const packs = $gameMap && $gameMap[packField];
+            if (!packs || !packs.some(needsRawMove)) return run();
+            const descriptor = Object.getOwnPropertyDescriptor(packs, 'forEach');
+            const _forEach = packs.forEach;
+            Object.defineProperty(packs, 'forEach', {
+                configurable: true, writable: true,
+                value: function (callback) {
+                    return _forEach.call(packs, (pack, index) => {
+                        if (!needsRawMove(pack) ||
+                            (updating && (pack.delay || !pack.sprite || pack.sprite._inAnimeKe))) {
+                            return callback(pack, index);
+                        }
+                        return TranslationManager.fetchRawData(() => callback(pack, index));
+                    });
+                }
+            });
+
+            try { return run(); }
+            finally {
+                if (descriptor) Object.defineProperty(packs, 'forEach', descriptor);
+                else delete packs.forEach;
+            }
+        };
+        function wrapUpdate(owner, packField) {
+            const update = owner.update;
+            owner.update = function () {
+                return withRawPackMoves(packField, true, () => update.apply(this, arguments));
+            };
+        };
+        _wrapRaw(PluginManager._commands, 'Keke_FreeAnime:アニメ表示-マップ');
+        _wrapRaw(PluginManager._commands, 'Keke_FreeAnime:アニメ表示-バトル');
+        wrapUpdate(Spriteset_Map.prototype, '_freeAnimePacksKeMap');
+        wrapUpdate(Spriteset_Battle.prototype, '_freeAnimePacksKeBattle');
+
+        const _initialize = Spriteset_Map.prototype.initialize;
+        Spriteset_Map.prototype.initialize = function () {
+            const schedule = window.setTimeout;
+            window.setTimeout = (...timerArgs) => {
+                const [callback, delay, spriteset] = timerArgs;
+                if (typeof callback === 'function' && callback.name === 'recreateFreeAnime' &&
+                    delay === 50 && timerArgs.length === 3 && spriteset === this
+                ) {
+                    timerArgs[0] = function (target) {
+                        return withRawPackMoves('_freeAnimePacksKeMap', false, () => callback(target));
+                    };
+                }
+                return schedule.apply(window, timerArgs);
+            };
+            try { return _initialize.apply(this, arguments); }
+            finally { window.setTimeout = schedule; }
+        };
+        BattleManager._jtKeke_FreeAnimePatched = true;
+    }
+
+    //Keke_VignetteEffect.js
+    //2.9.7
+    //MZ
+    function patch_Keke_VignetteEffect() {
+        const pluginName = 'Keke_VignetteEffect';
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof PluginManager._commands[pluginName + ':ビネット表示'] !== 'function' ||
+            PluginManager._jtKeke_VignetteEffectPatched
+        ) return;
+
+        ['ビネット表示', 'ビネットコモン', 'ビネット設定変更'].forEach(commandName => {
+            const ori = PluginManager._commands[pluginName + ':' + commandName];
+            if (typeof ori !== 'function') return;
+            PluginManager.registerCommand(pluginName, commandName, function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            });
+        });
+
+        const _cmd111 = Game_Interpreter.prototype.command111;
+        Game_Interpreter.prototype.command111 = function (params) {
+            if (this.constructor.name === 'Game_InterpreterStartingKeVnef' && params[0] === 4 && params[2] === 1) {
+                return TranslationManager.fetchRawData(() => _cmd111.apply(this, arguments));
+            }
+            return _cmd111.apply(this, arguments);
+        };
+        PluginManager._jtKeke_VignetteEffectPatched = true;
+    }
+
+    //Keke_LoopBalloon.js
+    //1.1.0
+    //MZ
+    function patch_Keke_LoopBalloon() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            PluginManager._jtKeke_LoopBalloonPatched ||
+            typeof PluginManager._commands['Keke_LoopBalloon:フキダシアイコンの表示'] !== 'function' ||
+            typeof PluginManager._commands['Keke_LoopBalloon:フキダシアイコンの消去'] !== 'function'
+        ) return;
+        ['Keke_LoopBalloon:フキダシアイコンの表示', 'Keke_LoopBalloon:フキダシアイコンの消去'].forEach(method => {
+            const ori = PluginManager._commands[method];
+            PluginManager._commands[method] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        });
+        PluginManager._jtKeke_LoopBalloonPatched = true;
+    }
+
+    //Keke_BasicPack.js
+    //1.8
+    //MZ
+    function patch_Keke_BasicPack() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof Game_Temp.prototype.getCharaSpriteKe !== 'function' ||
+            typeof Game_Temp.prototype.getBattlerSpriteKe !== 'function' ||
+            typeof Game_Interpreter.prototype.battlerNameToObj !== 'function' ||
+            Game_Interpreter._jtKeke_BasicPackPatched
+        ) return;
+        const _battlerNTO = Game_Interpreter.prototype.battlerNameToObj;
+        Game_Interpreter.prototype.battlerNameToObj = function () {
+            return TranslationManager.fetchRawData(() => _battlerNTO.apply(this, arguments));
+        };
+        Game_Interpreter._jtKeke_BasicPackPatched = true;
+    }
+
+    //Keke_ParamOverLimit.js
+    //1.1.3
+    //MZ
+    function patch_Keke_ParamOverLimit() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof Game_Temp.prototype.getParamValKeProl !== 'function' ||
+            Game_BattlerBase._jtKeke_ParamOverLimitPatched
+        ) return;
+        const _paramBP = Game_BattlerBase.prototype.paramBasePlus;
+        Game_BattlerBase.prototype.paramBasePlus = function () {
+            return TranslationManager.fetchRawData(() => _paramBP.apply(this, arguments));
+        };
+        Game_BattlerBase._jtKeke_ParamOverLimitPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -16414,6 +16580,27 @@
     //MZ
     //wont crash the game
 
+    //Keke_MenuSkin.js
+    //1.4.2
+    //MZ
+    //Keke_MangaLikeView.js
+    //2.5.0
+    //MZ
+    //edge case ig
+
+    //Keke_ReactionSkill.js
+    //1.9.9
+    //MZ
+    //Keke_SkillChain.js
+    //1.0.6
+    //MZ
+    //2 complicated 4 retrans
+
+    //Keke_FreeCamera.js
+    //2.1.2
+    //MZ
+    //pray so that it still works in translated field lel
+
     //#endregion
 
     //#region Plugin
@@ -16429,6 +16616,8 @@
         patch_JsonExStringify();
         patch_JsonExMakeDeepCopy();
         patch_DynamicDatabaseComplex();
+        patch_TextScriptBase();
+        patch_PresetText();
         patch_ItemNameEscape();
         patch_SceneGlossary();
         patch_TRP_CORE();
@@ -16862,8 +17051,11 @@
         patch_SimpleTeleportation();
         patch_MessageFaceOption();
         patch_AudioControlCharacter();
-        patch_TextScriptBase();
-        patch_PresetText();
+        patch_Keke_FreeAnime();
+        patch_Keke_VignetteEffect();
+        patch_Keke_LoopBalloon();
+        patch_Keke_BasicPack();
+        patch_Keke_ParamOverLimit();
     };
     //#endregion
 
