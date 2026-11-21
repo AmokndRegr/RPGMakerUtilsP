@@ -2,7 +2,7 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.53.10.9 Awaya_Matana/あわやまたな(AWY) plugins partial support
+ * @patch ver 0.53.10.10 Awaya_Matana/あわやまたな(AWY) plugins partial support
  *        ver 0.52.10.3 knt1951/さすらいのトム plugins primary support
  *        ver 0.51.10.13 Souji Kenzaki/剣崎宗二(kz) plugins primary support
  *        ver 0.50.10.5 unagiootoro/unagi ootoro/うなぎおおとろ plugins primary support
@@ -55,7 +55,7 @@
  *        ver 0.4.10.11 MOG plugins primary support
  *        ver 0.3.10.2 mankindGames/マンカインド(MKR) plugins primary support
  *        ver 0.2.10.5 munokura(MNKR) plugins primary support
- *        ver 0.1.10.0 triacontane/トリアコンタン plugins primary support
+ *        ver 0.1.10.1 triacontane/トリアコンタン plugins primary support
  * @memo    1. Game_Message.newPage rarely used, discard.
  *          2. WishListForFusionItem n NotifyWishList from DarkPlasma may need rework after Torigoya patch.
  *          3. Window_Command.prototype.addCommand trans disabled, old patches review needed.
@@ -15857,6 +15857,8 @@
             }
             return files;
         };
+        //ASSUME plain text CFI or related commands
+        //Eh
         let pendingMsg = null;
         const _CEC = prototype.convertEscapeCharacters;
         prototype.convertEscapeCharacters = function (text) {
@@ -15941,6 +15943,91 @@
             return _translate.call(this, text, detectStartWhitespace, times, cache, protectedRanges);
         };
         Window_Message._jtAudioControlCharacterPatched = true;
+    }
+
+    //TextScriptBase.js
+    //1.0.1
+    //MZ
+    function hasTextScriptBaseCode(text, needEsc) {
+        if (typeof text !== 'string') return false;
+        const input = needEsc ? text.replace(/\\/g, '\x1b').replace(/\x1b\x1b/g, '\\') : text;
+        return /\x1b(?:TX\[.+?\]|JS(?:\[.+?\]|<.+?>))/i.test(input);
+    }
+
+    function patch_TextScriptBase() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof PluginManagerEx === 'undefined' ||
+            typeof Game_System.prototype.getTextBase !== 'function' ||
+            Game_System._jtTextScriptBasePatched
+        ) return;
+        const _rawLogic = callback => TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(callback));
+
+        const _translate = TranslationManager.translate;
+        TranslationManager.translate = function (text) {
+            if (hasTextScriptBaseCode(text, true)) return text;
+            return _translate.apply(this, arguments);
+        };
+
+        const _ExCEC = PluginManagerEx.convertEscapeCharacters;
+        PluginManagerEx.convertEscapeCharacters = function (text, data, needEscape) {
+            if (!hasTextScriptBaseCode(text, needEscape === undefined || needEscape)) return _ExCEC.apply(this, arguments);
+            return _rawLogic(() => _ExCEC.apply(this, arguments));
+        };
+
+        const commandKey = 'TextScriptBase:CHANGE_TEXT';
+        const ori = PluginManager._commands[commandKey];
+        if (typeof ori === 'function') {
+            PluginManager._commands[commandKey] = function () {
+                return _rawLogic(() => ori.apply(this, arguments));
+            };
+        }
+
+        //give up preproc when JS/TX spotted
+        //Window_BattleLog.prototype.drawLineText needs adjustment for this
+        const _CEC = Window_Base.prototype.convertEscapeCharacters;
+        Window_Base.prototype.convertEscapeCharacters = function (text) {
+            if (!hasTextScriptBaseCode(text, true)) return _CEC.apply(this, arguments);
+            const isDisplay = !TranslationManager.isRawData() && TranslationManager._translationDisableDepth === 0 && TranslationManager._translatedSkipDepth === 0;
+            const converted = _rawLogic(() => _CEC.apply(this, arguments));
+            if (!isDisplay) return converted;
+            const translated = TranslationManager.translate(converted);
+            TranslationManager.pushConvertedText(translated);
+            return translated;
+        };
+
+        Game_System._jtTextScriptBasePatched = true;
+    }
+
+    //PresetText.js
+    //1.1.0
+    //MV
+    function patch_PresetText() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof Game_System.prototype.setPresetText !== 'function' ||
+            typeof Game_System.prototype.getPresetText !== 'function' ||
+            Game_System._jtPresetTextPatched
+        ) return;
+
+        const _translate = TranslationManager.translate;
+        TranslationManager.translate = function (text) {
+            if (hasTextScriptBaseCode(text, true)) return text;
+            return _translate.apply(this, arguments);
+        };
+
+        //also need Window_BattleLog.prototype.drawLineText adjustment
+        const _CEC = Window_Base.prototype.convertEscapeCharacters;
+        Window_Base.prototype.convertEscapeCharacters = function (text) {
+            if (!hasTextScriptBaseCode(text, true)) return _CEC.apply(this, arguments);
+            const display = !TranslationManager.isRawData() && TranslationManager._translationDisableDepth === 0 && TranslationManager._translatedSkipDepth === 0;
+            const converted = TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _CEC.apply(this, arguments)));
+            if (!display) return converted;
+            const translated = TranslationManager.translate(converted);
+            TranslationManager.pushConvertedText(translated);
+            return translated;
+        };
+        Game_System._jtPresetTextPatched = true;
     }
 
     //#endregion
@@ -16775,6 +16862,8 @@
         patch_SimpleTeleportation();
         patch_MessageFaceOption();
         patch_AudioControlCharacter();
+        patch_TextScriptBase();
+        patch_PresetText();
     };
     //#endregion
 
@@ -16983,7 +17072,8 @@
     };
     //Window_BattleLog.prototype.addText follow up
     const _Window_BattleLog_drawLineText = Window_BattleLog.prototype.drawLineText;
-    Window_BattleLog.prototype.drawLineText = function () {
+    Window_BattleLog.prototype.drawLineText = function (index) {
+        if ((Game_System._jtTextScriptBasePatched || Game_System._jtPresetTextPatched) && hasTextScriptBaseCode(this._lines[index], true)) return _Window_BattleLog_drawLineText.apply(this, arguments);
         return TranslationManager.skipPluginTrans(() => _Window_BattleLog_drawLineText.apply(this, arguments));
     };
 
