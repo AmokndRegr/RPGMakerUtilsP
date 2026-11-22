@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.56.05.3 Tsumio/ツミオ/ブラウンチップ☆(Tsumio) MV plugins partial support
+ * @patch ver 0.57.10.1 Asyun3i9t/Hidetoshi Kawaguchi/えーしゅん/大海工房 plugins primary support
+ *        ver 0.56.05.3 Tsumio/ツミオ/ブラウンチップ☆(Tsumio) MV plugins partial support
  *        ver 0.55.10.1 panda/werepanda.jp(PANDA) plugins primary support
  *        ver 0.54.10.7 kekee/ケケー(keke) plugins partial support
  *        ver 0.53.10.10 Awaya_Matana/あわやまたな(AWY) plugins partial support
@@ -16376,6 +16377,24 @@
         Scene_Status._jtExpandStatusScenePatched = true;
     }
 
+    //FeLevelUpMV.js
+    //1.3.0
+    //MV
+    //FeLevelUpMZ.js
+    //1.4.0
+    //MZ
+    function patch_FeLevelUpMV() {
+        if (
+            typeof Game_Actor.prototype.displayFeParamsUp !== 'function' ||
+            Game_Actor._jtFeLevelUpMVPatched
+        ) return;
+        const _displayFPU = Game_Actor.prototype.displayFeParamsUp;
+        Game_Actor.prototype.displayFeParamsUp = function () {
+            return TranslationManager.fetchRawData(() => _displayFPU.apply(this, arguments));
+        };
+        Game_Actor._jtFeLevelUpMVPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -17281,6 +17300,7 @@
         patch_AllIsMine();
         patch_ChangeActorImageSystem();
         patch_ExpandStatusScene();
+        patch_FeLevelUpMV();
     };
     //#endregion
 
