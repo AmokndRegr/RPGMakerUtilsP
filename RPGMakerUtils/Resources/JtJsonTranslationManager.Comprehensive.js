@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.55.10.1 panda/werepanda.jp(PANDA) plugins primary support
+ * @patch ver 0.56.05.3 Tsumio/ツミオ/ブラウンチップ☆(Tsumio) MV plugins partial support
+ *        ver 0.55.10.1 panda/werepanda.jp(PANDA) plugins primary support
  *        ver 0.54.10.7 kekee/ケケー(keke) plugins partial support
  *        ver 0.53.10.10 Awaya_Matana/あわやまたな(AWY) plugins partial support
  *        ver 0.52.10.3 knt1951/さすらいのトム plugins primary support
@@ -11,7 +12,7 @@
  *        ver 0.49.10.1 Tsukimi/ツキミ plugins primary support
  *        ver 0.48.05.2 kuroame/くろあめ/くろあめ工房 MZ plugins primary support
  *        ver 0.47.10.1 Ahina/ユーザー/安比奈(AP) plugins primary support
- *        ver 0.46.10.2 misty/misty_rain/Anti-Belphetan/ミスティ/アンチベルフェタン plugins primary support
+ *        ver 0.46.10.2 misty/misty_rain/Anti-Belphetan/ミスティ/アンチベルフェタン(AB) plugins primary support
  *        ver 0.45.05.2 Suppon MV plugins primary support
  *        ver 0.44.05.1 AMAGAMI/ina-amagami/天神いな MV plugins primary support
  *        ver 0.43.05.2 Taku Aoi/Lunatlazur/あおいたく(Lunatlazur) MV plugins primary support
@@ -68,7 +69,8 @@
  *  しおいぬ/co_inu(PD); サンシロ/rev2nym/sanshiro(SAN); 坂本昌一郎/Shoichiro Sakamoto/sound sepher(SSEP);
  *  さうと/shirakamisauto; ゆわか/yuwaka; うたかたの夢跡/utakata;
  *  ここからリスポーン/Naoya/ibakip; Baizan/into_vision/バイザン; アクマの脳髄/河原 つつみ/akunou/tsutumi(AKUNOU);
- *  Sigureya/effekseer; IdiotException(EXC)
+ *  Sigureya/effekseer; IdiotException(EXC); ponidog/ぽに犬(ponidog);
+ *  Yuki Katsura/kryptos_nv
  *
  * @help
  * This plugin loads a 'translations.json' file from the 'www' folder and uses it to translate various text strings in the game.
@@ -16252,6 +16254,128 @@
         Window_Base._jtPANDA_RubyTextPatched = true;
     }
 
+    //AllIsMine.js
+    //1.0.3
+    //MV
+    function patch_AllIsMine() {
+        if (
+            typeof Scene_Map.prototype.createWindowAllIsMine !== 'function' ||
+            Scene_Map._jtAllIsMinePatched
+        ) return;
+        ['command126', 'command127', 'command128'].forEach(method => {
+            const ori = Game_Interpreter.prototype[method];
+            Game_Interpreter.prototype[method] = function () {
+                if (!(SceneManager._scene instanceof Scene_Map)) return ori.apply(this, arguments);
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        });
+        const _createWAIM = Scene_Map.prototype.createWindowAllIsMine;
+        Scene_Map.prototype.createWindowAllIsMine = function () {
+            const result = _createWAIM.apply(this, arguments);
+            const win = this._window_allMine;
+            const _reset = win.reset;
+            win.reset = function (text) {
+                const translated = TranslationManager.translate(text);
+                return TranslationManager.skipPluginTrans(() => _reset.call(this, translated));
+            };
+            return result;
+        };
+        Scene_Map._jtAllIsMinePatched = true;
+    }
+
+    //ChangeActorImageSystem.js
+    //1.0.2
+    //MV
+    function patch_ChangeActorImageSystem() {
+        if (
+            PluginManager._scripts.indexOf('ChangeActorImageSystem') < 0 ||
+            Window_Base._jtChangeActorImageSystemPatched
+        ) return;
+        const patchedPrototypes = new WeakSet();
+        const _initialize = Window_Base.prototype.initialize;
+        Window_Base.prototype.initialize = function () {
+            if (this.constructor.name === 'Window_ActorInformationAndDescription') {
+                const prototype = Object.getPrototypeOf(this);
+                if (!patchedPrototypes.has(prototype) && typeof prototype.draw_helpText === 'function') {
+                    const _drawHT = prototype.draw_helpText;
+                    prototype.draw_helpText = function () {
+                        if (TranslationManager._translationDisableDepth > 0 || TranslationManager._translatedSkipDepth > 0) return _drawHT.apply(this, arguments);
+                        return TranslationManager.fetchRawData(() => _drawHT.apply(this, arguments));
+                    };
+                    patchedPrototypes.add(prototype);
+                }
+            }
+            return _initialize.apply(this, arguments);
+        };
+        Window_Base._jtChangeActorImageSystemPatched = true;
+    }
+
+    //ExpandStatusScene.js
+    //1.1.2
+    //MV
+    function patch_ExpandStatusScene() {
+        if (
+            PluginManager._scripts.indexOf('ExpandStatusScene') < 0 ||
+            Scene_Status._jtExpandStatusScenePatched
+        ) return;
+        const patchedWindows = new WeakSet();
+        const _refreshA = Scene_Status.prototype.refreshActor;
+        function _canTranslate() {
+            return !TranslationManager.isRawData() && TranslationManager._translationDisableDepth === 0 && TranslationManager._translatedSkipDepth === 0;
+        };
+        function _patchWindow(statusWindow) {
+            if (!statusWindow || patchedWindows.has(statusWindow) ||
+                typeof statusWindow.createBasicText_ESS !== 'function' ||
+                typeof statusWindow.splitByLength !== 'function' ||
+                typeof statusWindow.createActorProfile_ESS !== 'function' ||
+                typeof statusWindow.createTextNote_ESS !== 'function'
+            ) return;
+            let wrappingText = null;
+            ['createActorProfile_ESS', 'createTextNote_ESS'].forEach(method => {
+                const ori = statusWindow[method];
+                statusWindow[method] = function () {
+                    const previous = wrappingText;
+                    wrappingText = {
+                        method: method,
+                        started: false,
+                        translatedByDatabase: false
+                    };
+                    try { ori.apply(this, arguments); }
+                    finally { wrappingText = previous; }
+                }
+            });
+            const _splitBL = statusWindow.splitByLength;
+            statusWindow.splitByLength = function (text, length) {
+                if (!wrappingText || !_canTranslate()) return _splitBL.apply(this, arguments);
+                if (!wrappingText.started) {
+                    wrappingText.started = true;
+                    const actor = this._actor;
+                    wrappingText.translatedByDatabase =
+                        wrappingText.method === 'createActorProfile_ESS' &&
+                        Game_Actor._jtDDActorFieldsPatched &&
+                        actor.__profile === null &&
+                        !!TranslationManager.getDataFieldState(actor.actor(), 'profile');
+                }
+                if (wrappingText.translatedByDatabase) return _splitBL.apply(this, arguments);
+                const displayText = TranslationManager.translate(text);
+                return _splitBL.call(this, displayText, length);
+            };
+            const _createBT_E = statusWindow.createBasicText_ESS;
+            statusWindow.createBasicText_ESS = function (text) {
+                if (typeof text === 'string' && _canTranslate() && !(wrappingText && wrappingText.started)) {
+                    arguments[0] = TranslationManager.translate(text);
+                }
+                return TranslationManager.skipPluginTrans(() => _createBT_E.apply(this, arguments));
+            };
+            patchedWindows.add(statusWindow);
+        };
+        Scene_Status.prototype.refreshActor = function () {
+            _patchWindow(this._statusWindow);
+            return _refreshA.apply(this, arguments);
+        };
+        Scene_Status._jtExpandStatusScenePatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -16666,6 +16790,37 @@
     //1.2.0
     //MV
     //keyword coloring wont hurt much ig
+
+    //ponidog_BackLog_utf8.js
+    //1.05
+    //MV
+    //so complicated 4 retrans
+
+    //MultipleWindowSkinSystem.js
+    //1.09
+    //MV
+    //limited retrans
+
+    //PreviouslyOnStory.js
+    //1.1.4
+    //MV
+    //wont crash the game
+
+    //TitleSceneExtensions.js
+    //1.0.0
+    //MV
+    //TidyTilingTitleTie.js
+    //1.0.0
+    //MV
+    //SimpleFileLayout.js
+    //1.0.3
+    //MV
+    //browser mode not gonna work well
+
+    //TsumioBattleResult.js
+    //1.0.1
+    //MV
+    //retrans
 
     //#endregion
 
@@ -17123,6 +17278,9 @@
         patch_Keke_BasicPack();
         patch_Keke_ParamOverLimit();
         patch_PANDA_RubyText();
+        patch_AllIsMine();
+        patch_ChangeActorImageSystem();
+        patch_ExpandStatusScene();
     };
     //#endregion
 
@@ -17297,6 +17455,16 @@
     //#endregion
 
     //#region Patches
+
+    const _cmd111 = Game_Interpreter.prototype.command111;
+    Game_Interpreter.prototype.command111 = function (params) {
+        const condition = Utils.RPGMAKER_NAME === 'MV' ? this._params : params;
+        if (condition && condition[0] === 4 && condition[2] === 1) {
+            return TranslationManager.fetchRawData(() => _cmd111.apply(this, arguments));
+        }
+        return _cmd111.apply(this, arguments);
+    };
+
     // Choices and other command window text
     //removing this might introduce mismatch, but mtools' text extraction is to blame?
     //post proc like AutoRubyReplace.js does exist, whilist trans here also break their logic
