@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.57.10.1 Asyun3i9t/Hidetoshi Kawaguchi/えーしゅん/大海工房 plugins primary support
+ * @patch ver 0.58.10.5 Thirop/シロップ(TRP) plugins limited support
+ *        ver 0.57.10.1 Asyun3i9t/Hidetoshi Kawaguchi/えーしゅん/大海工房 plugins primary support
  *        ver 0.56.05.3 Tsumio/ツミオ/ブラウンチップ☆(Tsumio) MV plugins partial support
  *        ver 0.55.10.1 panda/werepanda.jp(PANDA) plugins primary support
  *        ver 0.54.10.7 kekee/ケケー(keke) plugins partial support
@@ -1686,6 +1687,10 @@
     //1.28
     //MZ
     //actually registered in TRP_SkitMZ.js 1.22
+    //TRP_Skit.js
+    //1.21
+    //MV
+    //Game_Message.prototype.add override kinda tricky
     function patch_TRP_CORE() {
         if (typeof TRP_CORE === "undefined") return;
         if (TRP_CORE._jtPatched) return;
@@ -1697,10 +1702,200 @@
         //only once tho?
 
         TRP_CORE.convertEscapeCharacters = function (text) {
-            return TranslationManager.disablePluginTrans(() => {
-                return _convertEscapeCharacters.call(this, text);
-            })
-        }
+            return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _convertEscapeCharacters.apply(this, arguments)));
+        };
+    }
+
+    //MessageTextAnimation.js
+    //MV
+    function patch_MessageTextAnimation() {
+        if (
+            typeof Imported === 'undefined' ||
+            !Imported.MessageTextAnimation ||
+            typeof Window_Message.prototype.processAnimationCharacter !== 'function' ||
+            typeof Window_Message.prototype.animationCharacterSprite !== 'function' ||
+            Window_Message._jtMessageTextAnimationPatched
+        ) return;
+        //PNC got overrode
+        const _processNC = Window_Message.prototype.processNormalCharacter;
+        Window_Message.prototype.processNormalCharacter = function () {
+            return TranslationManager.skipPluginTrans(() => _processNC.apply(this, arguments));
+        };
+        Window_Message._jtMessageTextAnimationPatched = true;
+    }
+
+    //TRP_CustomWindow.js
+    //1.02
+    //MV
+    function patch_TRP_CustomWindow() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            typeof Scene_Map.prototype.addTrpCustomWindow !== 'function' ||
+            Scene_Map._jtTRP_CustomWindowPatched
+        ) return;
+        let frame = null;
+        const parameters = PluginManager.parameters('TRP_CustomWindow');
+        //when useCoreConvertCharacter=false
+        const _CEC = Window_Base.prototype.convertEscapeCharacters;
+        Window_Base.prototype.convertEscapeCharacters = function (text) {
+            const template = frame && frame.template;
+            if (template && this === window && text === template.source) {
+                return TranslationManager.skipPluginTrans(() => _CEC.call(this, template.translated));
+            }
+            return _CEC.apply(this, arguments);
+        };
+
+        function _templateControls(text) {
+            if (/[<>]/.test(text)) return null;
+            const codes = text.match(/\\\\|\\(?:V\[\d+\]|G|[CI]\[[^\]\r\n]*\]|[{}])|\\/gi) || [];
+            if (codes.indexOf('\\') >= 0 || !codes.some(code => /^\\(?:V\[|G)/i.test(code))) return null;
+            return JSON.stringify(codes);
+        };
+        function _findTextTemplate(setting, index) {
+            const part = setting.parts()[index];
+            const data = $gameCustomWindows.parts(part.id);
+            if (!data || data[0] !== 0) return null;
+            //part type in index 0, text - 0, image - 1
+            const source = part.format;
+            const controls = _templateControls(source);
+            const candidate = TranslationManager._dict && TranslationManager._dict[source];
+            if (!controls || typeof candidate !== 'string' || _templateControls(candidate) !== controls) return null;
+            const translated = TranslationManager.translate(source);
+            if (translated === source || _templateControls(translated) !== controls) return null;
+            return { source: source, translated: translated };
+        };
+        function _patchWindow(prototype) {
+            const _refreshParts = prototype.refreshParts;
+            const _refreshTextParts = prototype.refreshTextParts;
+            prototype.refreshParts = function (index) {
+                const previous = frame;
+                const current = {
+                    owner: this,
+                    translate: !TranslationManager.isRawData() && TranslationManager._translationDisableDepth === 0 && TranslationManager._translatedSkipDepth === 0,
+                    template: null,
+                    draw: null
+                };
+                frame = current;
+                let result;
+                try {
+                    if (current.translate && parameters.useCoreConvertCharacter !== 'true') {
+                        current.template = _findTextTemplate(this._setting, index);
+                    }
+                    if (current.template) {
+                        result = _refreshParts.call(this, index);
+                    } else {
+                        result = TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _refreshParts.call(this, index)));
+                    }
+                } finally {
+                    frame = previous;
+                }
+                if (current.draw) current.draw();
+                return result;
+            };
+            prototype.refreshTextParts = function (index, sprite, contents, x, y, format, width, height, params) {
+                if (!frame || frame.owner !== this || !frame.translate) {
+                    return _refreshTextParts.apply(this, arguments);
+                }
+                if (frame.template) {
+                    return TranslationManager.skipPluginTrans(() => _refreshTextParts.apply(this, arguments));
+                }
+                frame.draw = () => {
+                    const source = format.replace(/\x1b/g, '\\');
+                    const translated = TranslationManager.translate(source);
+                    return TranslationManager.skipPluginTrans(() => _refreshTextParts.call(this, index, sprite, contents, x, y, translated, width, height, params));
+                };
+            };
+        };
+
+        let windowPatched = false;
+        const _initialize = Window_Base.prototype.initialize;
+        Window_Base.prototype.initialize = function () {
+            if (!windowPatched && this.constructor.name === 'Window_TrpCustom') {
+                _patchWindow(Object.getPrototypeOf(this));
+                windowPatched = true;
+            }
+            return _initialize.apply(this, arguments);
+        };
+        Scene_Map._jtTRP_CustomWindowPatched = true;
+    }
+
+    //TRP_Dice.js
+    //1.06
+    //MV
+    function patch_TRP_Dice() {
+        if (
+            typeof Game_Dice === 'undefined' ||
+            typeof Game_Dice.prototype.processCommand !== 'function' ||
+            Game_Dice._jtTRP_DicePatched
+        ) return;
+        const _processC = Game_Dice.prototype.processCommand;
+        Game_Dice.prototype.processCommand = function () {
+            return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _processC.apply(this, arguments)));
+        };
+        Game_Dice._jtTRP_DicePatched = true;
+    }
+
+    //TRP_SkitMZ.js
+    //1.22
+    //MZ
+    function patch_TRP_SkitMZ() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof TRP_CORE === 'undefined' ||
+            !TRP_CORE.skitParameters ||
+            typeof Window_Message.prototype.processEscapeCharacterForSkit !== 'function' ||
+            Window_Message._jtTRP_SkitMZPatched
+        ) return;
+        const _skitCC = TRP_CORE.skitParameters.controlCharacters || {};
+        const _skitCodes = [
+            _skitCC.pose || 'SP',
+            _skitCC.expression || 'SE',
+            _skitCC.motion || 'SM',
+            _skitCC.animation || 'SA'
+        ];
+        function skitEscapes(text) {
+            const matches = [];
+            const escapeCode = /\x1b([A-Z]+)/gi;
+            let match;
+            while ((match = escapeCode.exec(text))) {
+                const code = match[1].toUpperCase();
+                if (_skitCodes.indexOf(code) < 0) continue;
+                const words = /^\[(.+?)\]/.exec(text.slice(escapeCode.lastIndex));
+                if (words) escapeCode.lastIndex += words[0].length;
+                matches.push({
+                    code: code,
+                    start: match.index, end: escapeCode.lastIndex,
+                    complete: !!words
+                });
+            }
+            return matches;
+        };
+        //guess its better in trans efforts xd
+        const _CEC = Window_Message.prototype.convertEscapeCharacters;
+        Window_Message.prototype.convertEscapeCharacters = function (text) {
+            const converted = _CEC.apply(this, arguments);
+            if (TranslationManager._translationDisableDepth > 0 || typeof text !== 'string' || !/[\\\x1b]/.test(text)) return converted;
+            const translatedEscapes = skitEscapes(converted);
+            const source = text.replace(/\\/g, '\x1b').replace(/\x1b\x1b/g, '\\');
+            if (!translatedEscapes.length && !skitEscapes(source).length && !/\x1bV\[\d+\]/i.test(source)) return converted;
+            const raw = TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _CEC.apply(this, arguments)));
+            const rawEscapes = skitEscapes(raw);
+            if (!rawEscapes.length) return converted;
+            if (rawEscapes.length !== translatedEscapes.length) return raw;
+            let result = '';
+            let offset = 0;
+            for (let i = 0; i < rawEscapes.length; i++) {
+                const rawEscape = rawEscapes[i];
+                const translatedEscape = translatedEscapes[i];
+                if (rawEscape.code !== translatedEscape.code || !rawEscape.complete || !translatedEscape.complete) return raw;
+                result += converted.slice(offset, translatedEscape.start) + raw.slice(rawEscape.start, rawEscape.end);
+                offset = translatedEscape.end;
+            }
+            result += converted.slice(offset);
+            if (result !== converted) TranslationManager.pushConvertedText(result);
+            return result;
+        };
+        Window_Message._jtTRP_SkitMZPatched = true;
     }
 
     //OriginalMessage.js
@@ -16841,6 +17036,16 @@
     //MV
     //retrans
 
+    //TRP_ParticleMZ_GroupEditor.js
+    //2.28
+    //MV
+    //u shouldnt see this active in a shipping release
+
+    //TRP_MapDecorator.js
+    //1.44
+    //MZ
+    //<unit:…> shouldnt be a problem?
+
     //#endregion
 
     //#region Plugin
@@ -16861,6 +17066,10 @@
         patch_ItemNameEscape();
         patch_SceneGlossary();
         patch_TRP_CORE();
+        patch_MessageTextAnimation();
+        patch_TRP_CustomWindow();
+        patch_TRP_Dice();
+        patch_TRP_SkitMZ();
         patch_OrignalMessage();
         patch_TickerManager();
         patch_TorigoyaMZ_NotifyMessage_AddonGetItem();
