@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.58.10.5 Thirop/シロップ(TRP) plugins limited support
+ * @patch ver 0.59.10.10 COBRA/KOBRA(CBR) plugins partial support
+ *        ver 0.58.10.5 Thirop/シロップ(TRP) plugins limited support
  *        ver 0.57.10.1 Asyun3i9t/Hidetoshi Kawaguchi/えーしゅん/大海工房 plugins primary support
  *        ver 0.56.05.3 Tsumio/ツミオ/ブラウンチップ☆(Tsumio) MV plugins partial support
  *        ver 0.55.10.1 panda/werepanda.jp(PANDA) plugins primary support
@@ -44,7 +45,7 @@
  *        ver 0.20.10.2 mattuup/まっつＵＰ(MAT) plugins primary support
  *        ver 0.19.05.24 Yana/yanatsuki_/やな MV plugins support
  *        ver 0.18.05.1 krmbn0576/くらむぼん plugins primary support
- *        ver 0.17.10.14 SomeRanDev(SRD) plugins primary support
+ *        ver 0.17.10.14 SomeRanDev/SumRndmDde(SRD) plugins primary support
  *        ver 0.16.10.2 kido plugins support
  *        ver 0.15.10.24 newrpg/砂川赳(NRP) plugins primary support
  *        ver 0.14.10.3 Estriole(EST) plugins primary support
@@ -69,10 +70,10 @@
  *          6. TextScriptBase.js/PresetText.js not sure how to handle, plus zero usecase seen by far
  * @known compatible plugins
  *  しおいぬ/co_inu(PD); サンシロ/rev2nym/sanshiro(SAN); 坂本昌一郎/Shoichiro Sakamoto/sound sepher(SSEP);
- *  さうと/shirakamisauto; ゆわか/yuwaka; うたかたの夢跡/utakata;
+ *  さうと/shirakamisauto; ゆわか/yuwaka; うたかたの夢跡/赤月 智平/あかつき ともひら/utakata;
  *  ここからリスポーン/Naoya/ibakip; Baizan/into_vision/バイザン; アクマの脳髄/河原 つつみ/akunou/tsutumi(AKUNOU);
  *  Sigureya/effekseer; IdiotException(EXC); ponidog/ぽに犬(ponidog);
- *  Yuki Katsura/kryptos_nv
+ *  Yuki Katsura/kryptos_nv/inazumasoft:Shick
  *
  * @help
  * This plugin loads a 'translations.json' file from the 'www' folder and uses it to translate various text strings in the game.
@@ -16590,6 +16591,326 @@
         Game_Actor._jtFeLevelUpMVPatched = true;
     }
 
+    //CBR_eroStatus_main.js
+    //1.1.5
+    //MV
+    //CBR_status_light.js
+    //2.1.2
+    //MV
+    //ogesa
+    function patch_CBR_eroStatus_main() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            (PluginManager._scripts.indexOf('CBR_eroStatus_main') < 0 && PluginManager._scripts.indexOf('CBR_status_light')) ||
+            typeof Window_EroStatus !== 'function' ||
+            Window_EroStatus._jtCBR_eroStatus_mainPatched
+        ) return;
+        const _update = Window_EroStatus.prototype.update;
+        Window_EroStatus.prototype.update = function () {
+            return TranslationManager.fetchRawData(() => _update.apply(this, arguments));
+        };
+        Window_EroStatus._jtCBR_eroStatus_mainPatched = true;
+    }
+
+    //CBR_eroStatus_main.js
+    //MZ
+    //not sure if its of any use
+    function patch_CBR_eroStatus_main_MZ() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            PluginManager._scripts.indexOf('CBR_eroStatus_main') < 0 ||
+            typeof Scene_eroStatus !== 'function' ||
+            Scene_eroStatus._jtCBR_eroStatus_mainMZPatched
+        ) return;
+        let actorNameLogicDepth = 0;
+        function withActorNameLogic(callback) {
+            actorNameLogicDepth++;
+            try { return callback(); }
+            finally { actorNameLogicDepth--; }
+        };
+        function wrapMethods(target, methods) {
+            methods.forEach(name => {
+                const ori = target[name];
+                if (typeof ori !== 'function') return;
+                target[name] = function () {
+                    return withActorNameLogic(() => ori.apply(this, arguments));
+                };
+            });
+        };
+        const _actorName = Game_Actor.prototype.name;
+        Game_Actor.prototype.name = function () {
+            if (actorNameLogicDepth > 0) return TranslationManager.fetchRawData(() => _actorName.apply(this, arguments));
+            return _actorName.apply(this, arguments);
+        };
+        const _CEC = Window_Base.prototype.convertEscapeCharacters;
+        Window_Base.prototype.convertEscapeCharacters = function () {
+            if (actorNameLogicDepth === 0) return _CEC.apply(this, arguments);
+            const previous = actorNameLogicDepth;
+            actorNameLogicDepth = 0;
+            try { return _CEC.apply(this, arguments); }
+            finally { actorNameLogicDepth = previous; }
+        };
+        function wrapWindowFactory(name, field, methods) {
+            const ori = Scene_eroStatus.prototype[name];
+            if (typeof ori !== 'function') return;
+            Scene_eroStatus.prototype[name] = function () {
+                const result = withActorNameLogic(() => ori.apply(this, arguments));
+                wrapMethods(this[field], methods);
+                return result;
+            };
+        };
+        wrapWindowFactory('createProfWindow', '_profWindow', ['refresh']);
+        wrapWindowFactory('createCategoryWindow', '_categoryWindow', ['update', 'setCategory', 'show_kaihatu']);
+        wrapMethods(Scene_eroStatus.prototype, ['onCategoryOk']);
+        if (typeof Window_EroStatus_kaihatu_select === 'function') wrapMethods(Window_EroStatus_kaihatu_select.prototype, ['do_ok', 'drawContents']);
+        if (typeof Window_EroStatus_kaihatu_view === 'function') wrapMethods(Window_EroStatus_kaihatu_view.prototype, ['refresh']);
+        if (typeof Window_EroStatus_rireki_select === 'function') wrapMethods(Window_EroStatus_rireki_select.prototype, ['makeList']);
+        if (typeof Window_EroStatus_rireki_syu_select === 'function') wrapMethods(Window_EroStatus_rireki_syu_select.prototype, ['makeList', 'select']);
+        if (typeof Window_EroStatus_syougou === 'function') wrapMethods(Window_EroStatus_syougou.prototype, ['drawContents']);
+        if (typeof Window_EroStatus_kiroku === 'function') wrapMethods(Window_EroStatus_kiroku.prototype, ['refresh']);
+        Scene_eroStatus._jtCBR_eroStatus_mainMZPatched = true;
+    }
+
+    //CBR_eroStatus_NPC.js
+    //1.0.1
+    //MV
+    function patch_CBR_eroStatus_NPC() {
+        if (
+            PluginManager._scripts.indexOf('CBR_eroStatus_NPC') < 0 ||
+            typeof Window_EroStaNPC !== 'function' ||
+            Window_EroStaNPC._jtCBR_eroStatus_NPCPatched
+        ) return;
+        const _update = Window_EroStaNPC.prototype.update;
+        Window_EroStaNPC.prototype.update = function () {
+            return TranslationManager.fetchRawData(() => _update.apply(this, arguments));
+        };
+        Window_EroStaNPC._jtCBR_eroStatus_NPCPatched = true;
+    }
+
+    //CBR_core.js
+    //MZ
+    function patch_CBR_core() {
+        if (
+            PluginManager._scripts.indexOf('CBR_core') < 0 ||
+            Bitmap._jtCBR_corePatched
+        ) return;
+        const _SDN_BSV = window.SDN_BattleStartVoice;
+        if (typeof _SDN_BSV === 'function') {
+            window.SDN_BattleStartVoice = function () {
+                return TranslationManager.fetchRawData(() => _SDN_BSV.apply(this, arguments));
+            };
+        }
+        const _SDN_AC = window.SDN_ActChest;
+        if (typeof _SDN_AC === 'function') {
+            window.SDN_ActChest = function () {
+                return TranslationManager.fetchRawData(() => _SDN_AC.apply(this, arguments));
+            };
+        }
+        ['S', 'M'].forEach(sufx => {
+            const flushName = 'flushTextState' + sufx;
+            const _flush = Window_Base.prototype[flushName];
+            if (typeof _flush === 'function') {
+                Window_Base.prototype[flushName] = function () {
+                    return TranslationManager.skipPluginTrans(() => _flush.apply(this, arguments));
+                };
+            }
+            const drawName = 'drawText' + sufx;
+            const _drawT = Bitmap.prototype[drawName];
+            if (typeof _drawT === 'function') {
+                Bitmap.prototype[drawName] = function (text, x, y, maxWidth, lineHeight, align) {
+                    if (typeof text === 'string' && TranslationManager._translationDisableDepth === 0 && TranslationManager._translatedSkipDepth === 0) {
+                        text = TranslationManager.translate(text);
+                    }
+                    return _drawT.call(this, text, x, y, maxWidth, lineHeight, align);
+                };
+            }
+        });
+        Bitmap._jtCBR_corePatched = true;
+    }
+
+    //CBR_alter_battle.js
+    //MZ
+    function patch_CBR_alter_battle() {
+        if (
+            PluginManager._scripts.indexOf('CBR_alter_battle') < 0 ||
+            typeof Window_CBR_BattleResult !== 'function' ||
+            Window_CBR_BattleResult._jtCBR_alter_battlePatched
+        ) return;
+        function _wrapRaw(owner, method) {
+            const ori = owner[method];
+            if (typeof ori !== 'function') return;
+            owner[method] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        };
+        _wrapRaw(Window_ActorCommand.prototype, 'makeCommandList');
+        _wrapRaw(Window_BattleStatus.prototype, 'drawActorFace');
+        _wrapRaw(Scene_Battle.prototype, 'startActorCommandSelection');
+        _wrapRaw(Window_CBR_BattleResult.prototype, 'initialize');
+        const _processOK = Window_ActorCommand.prototype.processOK;
+        if (typeof _processOK === 'function') {
+            Window_ActorCommand.prototype.processOK = function () {
+                if (this._actor && ConfigManager.commandRemember && this.currentSymbol() === 'kigae') {
+                    return TranslationManager.fetchRawData(() => _processOK.apply(this, arguments));
+                }
+                return _processOK.apply(this, arguments);
+            };
+        }
+        const _updateR = Window_CBR_BattleResult.prototype.updateResult;
+        if (typeof _updateR === 'function') {
+            Window_CBR_BattleResult.prototype.updateResult = function () {
+                if (this._chara_3.bitmap) return _updateR.apply(this, arguments);
+                return TranslationManager.fetchRawData(() => _updateR.apply(this, arguments));
+            };
+        }
+
+        let rawActionLog = null;
+        const _startA = Window_BattleLog.prototype.startAction;
+        Window_BattleLog.prototype.startAction = function () {
+            const previous = rawActionLog;
+            rawActionLog = this;
+            try { return TranslationManager.fetchRawData(() => _startA.apply(this, arguments)); }
+            finally { rawActionLog = previous; }
+        };
+        const _displayA = Window_BattleLog.prototype.displayAction;
+        Window_BattleLog.prototype.displayAction = function () {
+            if (this === rawActionLog && TranslationManager._rawDataDepth === 1) {
+                return TranslationManager.fetchTranslatedData(() => _displayA.apply(this, arguments));
+            }
+            return _displayA.apply(this, arguments);
+        };
+        Window_CBR_BattleResult._jtCBR_alter_battlePatched = true;
+    }
+
+    //CBR_EroStatus.js
+    //2023/12/08
+    //MZ
+    function patch_CBR_EroStatus() {
+        if (
+            PluginManager._scripts.indexOf('CBR_EroStatus') < 0 ||
+            typeof Window_EroStatus !== 'function' ||
+            Window_EroStatus._jtCBR_EroStatusPatched
+        ) return;
+        const _refresh = Window_EroStatus.prototype.refresh;
+        Window_EroStatus.prototype.refresh = function () {
+            return TranslationManager.fetchRawData(() => _refresh.apply(this, arguments));
+        };
+        Window_EroStatus._jtCBR_EroStatusPatched = true;
+    }
+
+    //CBR_menu.js
+    //MZ
+    //seem game specific as well
+    function patch_CBR_menu() {
+        if (
+            PluginManager._scripts.indexOf('CBR_menu') < 0 ||
+            Scene_Menu._jtCBR_menuPatched
+        ) return;
+        function _wrapRaw(owner, method) {
+            const ori = owner[method];
+            if (typeof ori !== 'function') return;
+            owner[method] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        };
+        const patchedPrototypes = new WeakSet();
+        const _createSW = Scene_Menu.prototype.createStatusWindow;
+        _wrapRaw(Scene_Menu.prototype, 'createBackground');
+        Scene_Menu.prototype.createStatusWindow = function () {
+            const result = TranslationManager.fetchRawData(() => _createSW.apply(this, arguments));
+            if (!this._statusWindow) return result;
+            const prototype = Object.getPrototypeOf(this._statusWindow);
+            if (typeof prototype.drawActor_st === 'function' && !patchedPrototypes.has(prototype)) {
+                ['loadWindowskin', 'refresh', 'itemRect', '_updateCursor'].forEach(method => _wrapRaw(prototype, method));
+                patchedPrototypes.add(prototype);
+            }
+            return result;
+        };
+        Scene_Menu._jtCBR_menuPatched = true;
+    }
+
+    //CBR_menu_equip.js
+    //MZ
+    function patch_CBR_menu_equip() {
+        if (
+            PluginManager._scripts.indexOf('CBR_menu_equip') < 0 ||
+            Scene_Equip._jtCBR_menu_equipPatched
+        ) return;
+        function _wrapRaw(owner, method) {
+            const ori = owner[method];
+            if (typeof ori !== 'function') return;
+            owner[method] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        };
+        _wrapRaw(Scene_Equip.prototype, 'createBackground');
+        _wrapRaw(Scene_Equip.prototype, 'refreshActor');
+        _wrapRaw(Window_EquipSlot.prototype, 'refresh');
+        const _createHW = Scene_Equip.prototype.createHelpWindow;
+        if (typeof _createHW === 'function') {
+            Scene_Equip.prototype.createHelpWindow = function () {
+                const result = _createHW.apply(this, arguments);
+                this._helpWindow.setItem = function (item) {
+                    this.setText(item ? TranslationManager.getRawData(item, 'description') : '');
+                };
+                return result;
+            };
+        }
+        Scene_Equip._jtCBR_menu_equipPatched = true;
+    }
+
+    //CBR_menu_item.js
+    //MZ
+    function patch_CBR_menu_item() {
+        if (
+            PluginManager._scripts.indexOf('CBR_menu_item') < 0 ||
+            Window_MenuActor._jtCBR_menu_itemPatched
+        ) return;
+        const _drawASS = Window_MenuActor.prototype.drawActorSimpleStatus;
+        if (typeof _drawASS === 'function') {
+            Window_MenuActor.prototype.drawActorSimpleStatus = function () {
+                return TranslationManager.fetchRawData(() => _drawASS.apply(this, arguments));
+            };
+        }
+        Window_MenuActor._jtCBR_menu_itemPatched = true;
+    }
+
+    //CBR_tsuri.js
+    //MZ
+    function patch_CBR_tsuri() {
+        if (
+            PluginManager._scripts.indexOf('CBR_tsuri') < 0 ||
+            Scene_Map._jtCBR_tsuriPatched
+        ) return;
+        let frame = null;
+        const _updateM = Scene_Map.prototype.updateMain;
+        Scene_Map.prototype.updateMain = function () {
+            const previous = frame;
+            frame = { pending: false };
+            try { return _updateM.apply(this, arguments); }
+            finally { frame = previous; }
+        };
+        const _update = Game_Map.prototype.update;
+        Game_Map.prototype.update = function () {
+            if (!frame || this !== $gameMap) return _update.apply(this, arguments);
+            frame.pending = false;
+            const result = _update.apply(this, arguments);
+            frame.pending = $gameSwitches.value(185) && !$gameSwitches.value(186) && $gameSwitches.value(187);
+            return result;
+        };
+        const _name = Game_Actor.prototype.name;
+        Game_Actor.prototype.name = function () {
+            if (frame && frame.pending && TranslationManager._CECDepth === 0 &&
+                $gameSwitches.value(185) && !$gameSwitches.value(187) && $gameSwitches.value(188) && $gameSwitches.value(193)
+            ) {
+                frame.pending = false;
+                return TranslationManager.fetchRawData(() => _name.apply(this, arguments));
+            }
+            return _name.apply(this, arguments);
+        };
+        Scene_Map._jtCBR_tsuriPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -17045,6 +17366,11 @@
     //1.44
     //MZ
     //<unit:…> shouldnt be a problem?
+
+    //CBR_nameMessage.js
+    //1.0.0
+    //MZ
+    //not sure if mtool can handle this
 
     //#endregion
 
@@ -17510,6 +17836,16 @@
         patch_ChangeActorImageSystem();
         patch_ExpandStatusScene();
         patch_FeLevelUpMV();
+        patch_CBR_eroStatus_main();
+        patch_CBR_eroStatus_main_MZ();
+        patch_CBR_eroStatus_NPC();
+        patch_CBR_core();
+        patch_CBR_alter_battle();
+        patch_CBR_EroStatus();
+        patch_CBR_menu();
+        patch_CBR_menu_equip();
+        patch_CBR_menu_item();
+        patch_CBR_tsuri();
     };
     //#endregion
 
