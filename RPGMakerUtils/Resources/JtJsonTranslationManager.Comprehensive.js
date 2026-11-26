@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.59.10.10 COBRA/KOBRA(CBR) plugins partial support
+ * @patch ver 0.60.10.5 biud436(RS) plugins primary support
+ *        ver 0.59.10.10 COBRA/KOBRA(CBR) plugins partial support
  *        ver 0.58.10.5 Thirop/シロップ(TRP) plugins limited support
  *        ver 0.57.10.1 Asyun3i9t/Hidetoshi Kawaguchi/えーしゅん/大海工房 plugins primary support
  *        ver 0.56.05.3 Tsumio/ツミオ/ブラウンチップ☆(Tsumio) MV plugins partial support
@@ -16911,6 +16912,302 @@
         Scene_Map._jtCBR_tsuriPatched = true;
     }
 
+    //RS_ItemStream.js
+    //1.0.3
+    //MV
+    function patch_RS_ItemStream() {
+        if (
+            PluginManager._scripts.indexOf('RS_ItemStream') < 0 ||
+            typeof DataManager.makeSavefileInfo2 !== 'function' ||
+            DataManager._jtRS_ItemStreamPatched
+        ) return;
+        const _makeSFI2 = DataManager.makeSavefileInfo2;
+        DataManager.makeSavefileInfo2 = function () {
+            return TranslationManager.fetchRawData(() => _makeSFI2.apply(this, arguments));
+        };
+        DataManager._jtRS_ItemStreamPatched = true;
+    }
+
+    //RS_MenuInformation.js
+    //1.0.5
+    //MV
+    //mdl finger to the obfuscation
+    function patch_RS_MenuInformation() {
+        if (
+            PluginManager._scripts.indexOf('RS_MenuInformation') < 0 ||
+            !window.Scene_Information ||
+            typeof window.Scene_Information.prototype.refresh !== 'function' ||
+            TranslationManager._jtRS_MenuInformationPatched
+        ) return;
+        const patchedWindows = new WeakSet();
+        let MIDepth = 0;
+        function imageTags(text) {
+            const tags = [];
+            const pattern = /[\\\x1b]image<.*>/gi;
+            let match;
+            while ((match = pattern.exec(text)) !== null) tags.push(match);
+            return tags;
+        };
+        const _refresh = window.Scene_Information.prototype.refresh;
+        window.Scene_Information.prototype.refresh = function () {
+            const _informationW = this._informationWindow;
+            if (_informationW && !patchedWindows.has(_informationW)) {
+                const _drawTE = _informationW.drawTextEx;
+                _informationW.drawTextEx = function () {
+                    MIDepth++;
+                    try { return _drawTE.apply(this, arguments); }
+                    finally { MIDepth--; }
+                };
+                patchedWindows.add(_informationW);
+            }
+            return _refresh.apply(this, arguments);
+        };
+        const _translate = TranslationManager.translate;
+        TranslationManager.translate = function (text, spaces, times, cache, mask) {
+            if (MIDepth === 0 || typeof text !== 'string') return _translate.apply(this, arguments);
+            const tags = imageTags(text);
+            if (!tags.length) return _translate.apply(this, arguments);
+            const imageMasks = tags.map(tag => [tag.index, tag.index + tag[0].length]);
+            const combinedMask = Array.isArray(mask) ? mask.concat(imageMasks) : imageMasks;
+            return _translate.call(this, text, spaces, times, cache, combinedMask);
+        };
+        TranslationManager._jtRS_MenuInformationPatched = true;
+    }
+
+    //RS_MessageAlign.js
+    //1.1.0
+    //MV
+    //dunno if mtool can recognize those tags
+    function patch_RS_MessageAlign() {
+        if (
+            typeof Imported === 'undefined' || !Imported.RS_MessageAlign ||
+            typeof Window_Base.prototype.calcTextWidth !== 'function' ||
+            Window_Base._jtRS_MessageAlignPatched
+        ) return;
+        let alignDepth = 0;
+        function collectAlignmentTags(text) {
+            const pattern = /<\/?(?:LEFT|CENTER|RIGHT)>/gi;
+            const ranges = [];
+            let match;
+            while ((match = pattern.exec(text))) ranges.push(match);
+            return ranges;
+        };
+        const _CEC = Window_Base.prototype.convertEscapeCharacters;
+        Window_Base.prototype.convertEscapeCharacters = function (text) {
+            if (typeof text !== 'string' || TranslationManager._translationDisableDepth > 0 || TranslationManager._translatedSkipDepth > 0 || !/<\/?(?:LEFT|CENTER|RIGHT)>/g.test(text)) return _CEC.apply(this, arguments);
+            alignDepth++;
+            try { return _CEC.apply(this, arguments); }
+            finally { alignDepth--; }
+        };
+        const _translate = TranslationManager.translate;
+        TranslationManager.translate = function (text, spaces, times, cache, mask) {
+            if (alignDepth === 0 || typeof text !== 'string') return _translate.apply(this, arguments);
+            const tags = collectAlignmentTags(text);
+            if (!tags.length) return _translate.apply(this, arguments);
+            const alignmentMasks = tags.map(tag => [tag.index, tag.index + tag[0].length]);
+            const combinedMask = Array.isArray(mask) ? mask.concat(alignmentMasks) : alignmentMasks;
+            return _translate.call(this, text, spaces, times, cache, combinedMask);
+        };
+        const _calcTW = Window_Base.prototype.calcTextWidth;
+        Window_Base.prototype.calcTextWidth = function () {
+            return TranslationManager.disablePluginTrans(() => _calcTW.apply(this, arguments));
+        };
+        Window_Base._jtRS_MessageAlignPatched = true;
+    }
+
+    //RS_MessageSystem.js
+    //0.1.140
+    //MV
+    //gosh
+    function patch_RS_MessageSystem() {
+        if (
+            typeof Imported === 'undefined' || !Imported.RS_MessageSystem ||
+            typeof RS === 'undefined' || !RS.Window_Name ||
+            Window_Message._jtRS_MessageSystemPatched
+        ) return;
+
+        const _translate = TranslationManager.translate;
+        let conversionDepth = 0;
+        const measuring = new WeakMap();
+        function escapeRegex(text) {
+            return text.replace(/[.*+?^$\{\}()|[\]\\]/g, '\\$&');
+        };
+        function tokens(text) {
+            const _textCodes = RS.MessageSystem.TextCodes;
+            const code = key => escapeRegex(_textCodes.Main[_textCodes.ENUM[key]]);
+            const angle = ['NAME', 'GRADIENT', 'PLAY_SE', 'SHOW_PICTURE', 'FACE']
+                .map(code).join('|');
+            const colors = ['COLOR', 'OUTLINE_COLOR', 'HIGHLIGHT_TEXT_COLOR']
+                .map(code).concat('C').join('|');
+            const pattern = new RegExp(
+                '\x1b(?:(' + angle + ')<([^>\\r\\n]+)>|(?:' + colors +
+                ')\\[(?:\\[[^\\]\\r\\n]*\\]|[^\\[\\]\\r\\n])*\\])' +
+                '|<\\/?(?:' + ['BOLD_START_CV', 'BOLD_END_CV', 'ITALIC_START_CV',
+                    'ITALIC_END_CV', 'ALIGN_LEFT', 'ALIGN_CENTER', 'ALIGN_RIGHT']
+                    .map(code).concat('LEFT', 'CENTER', 'RIGHT').join('|') + ')>', 'gi'
+            );
+            const normalized = text.replace(/\\/g, '\x1b').replace(/\x1b\x1b/g, '\0\0');
+            const spans = [];
+            let match;
+            while ((match = pattern.exec(normalized))) {
+                const start = match.index;
+                const end = pattern.lastIndex;
+                const raw = text.slice(start, end);
+                const kind = match[1] && match[1].toUpperCase();
+                const isName = kind === _textCodes.Main[_textCodes.ENUM.NAME].toUpperCase();
+                const isGradient = kind === _textCodes.Main[_textCodes.ENUM.GRADIENT].toUpperCase();
+                if (!isName && !isGradient) {
+                    spans.push({ start, end, raw });
+                    continue;
+                }
+                const payload = text.slice(start + match[1].length + 2, end - 1);
+                const suffix = isName
+                    ? (payload.match(/:(?:left|auto|center|opacity0|defaultOpacity|right)$/) || [''])[0]
+                    : '';
+                spans.push({
+                    start, end, raw,
+                    payload: payload.slice(0, payload.length - suffix.length),
+                    suffix, isName
+                });
+            }
+            return spans;
+        };
+        function signature(spans) {
+            return JSON.stringify(spans.map(span => span.payload === undefined ? span.raw : [
+                span.raw.slice(0, span.raw.length - span.payload.length - span.suffix.length - 1),
+                span.suffix, signature(tokens(span.payload))
+            ]));
+        };
+        function translateSource(manager, text, spaces, times, cache, mask, inline) {
+            const spans = tokens(text);
+            if (!spans.length) {
+                return _translate.call(manager, text, spaces, times, cache, mask);
+            }
+
+            const supplied = normalizeMask(mask, text.length);
+            const candidate = manager._dict && manager._dict[text];
+            const canUseExact = !supplied.length && typeof candidate === 'string' &&
+                signature(spans) === signature(tokens(candidate));
+            if (!canUseExact && !supplied.length && text.includes('\n')) {
+                return text.split('\n').map(line =>
+                    translateSource(manager, line, spaces, times, cache, null, inline)
+                ).join('\n');
+            }
+
+            let display = _translate.call(manager, text, spaces, times, cache,
+                canUseExact ? mask : supplied.concat(spans.map(span => [span.start, span.end])));
+            if (!inline || supplied.length) return display;
+
+            const exactApplied = canUseExact && display === candidate;
+            const outputSpans = tokens(display);
+            for (let index = outputSpans.length - 1; index >= 0; index--) {
+                const span = outputSpans[index];
+                if (!span.payload || (exactApplied && span.payload !== spans[index].payload)) continue;
+                const translated = translateSource(manager, span.payload, spaces, times, cache, null, false);
+                if (translated === span.payload || /[>\r\n]/.test(translated) ||
+                    (span.isName && !span.suffix &&
+                        /:(?:left|auto|center|opacity0|defaultOpacity|right)$/.test(translated))) continue;
+                const payloadStart = span.end - 1 - span.suffix.length - span.payload.length;
+                display = display.slice(0, payloadStart) + translated +
+                    display.slice(span.end - 1 - span.suffix.length);
+            }
+            return display;
+        };
+        TranslationManager.translate = function (text, spaces, times, cache, mask) {
+            if (!conversionDepth || typeof text !== 'string') {
+                return _translate.apply(this, arguments);
+            }
+            return translateSource(this, text, spaces, times, cache, mask, true);
+        };
+
+        function wrapConversion(owner) {
+            const _CEC = owner.convertEscapeCharacters;
+            owner.convertEscapeCharacters = function () {
+                if (measuring.has(this)) {
+                    return TranslationManager.skipPluginTrans(() => _CEC.apply(this, arguments));
+                }
+                if (TranslationManager._translationDisableDepth > 0 ||
+                    TranslationManager._translatedSkipDepth > 0 || TranslationManager.isRawData()) {
+                    return _CEC.apply(this, arguments);
+                }
+                conversionDepth++;
+                try {
+                    return _CEC.apply(this, arguments);
+                } finally {
+                    conversionDepth--;
+                }
+            };
+        };
+        wrapConversion(Window_Message.prototype);
+        wrapConversion(Window_Base.prototype);
+
+        function wrapMeasurement(owner, key) {
+            const measure = owner[key];
+            owner[key] = function () {
+                const depth = measuring.get(this) || 0;
+                measuring.set(this, depth + 1);
+                try {
+                    return measure.apply(this, arguments);
+                } finally {
+                    if (depth) measuring.set(this, depth);
+                    else measuring.delete(this);
+                }
+            };
+        };
+        wrapMeasurement(Window_Message.prototype, 'calcBalloonRect');
+        wrapMeasurement(Window_Base.prototype, 'calcTextWidth2');
+
+        function skipDrawingTranslation(owner, key) {
+            const ori = owner[key];
+            owner[key] = function () {
+                return TranslationManager.skipPluginTrans(() => ori.apply(this, arguments));
+            };
+        };
+        skipDrawingTranslation(Window_Message.prototype, 'processNormalCharacter');
+        skipDrawingTranslation(Window_Message.prototype, 'setTextGradient');
+        skipDrawingTranslation(RS.Window_Name.prototype, 'getWidth');
+        skipDrawingTranslation(RS.Window_Name.prototype, 'refresh');
+
+        const _processEC = Window_Message.prototype.processEscapeCharacter;
+        Window_Message.prototype.processEscapeCharacter = function (code) {
+            const codes = RS.MessageSystem.TextCodes;
+            if (code !== codes.Main[codes.ENUM.TAB]) return _processEC.apply(this, arguments);
+            return TranslationManager.skipPluginTrans(() => _processEC.apply(this, arguments));
+        };
+        Window_Message._jtRS_MessageSystemPatched = true;
+    }
+
+    //RS_RefreshManager.js
+    //1.2.1
+    //MV
+    function patch_RS_RefreshManager() {
+        if (
+            typeof Imported === 'undefined' ||
+            !Imported.RS_RefreshManager ||
+            typeof window.RefreshManager !== 'function' ||
+            Window_Help._jtRS_RefreshManagerPatched
+        ) return;
+        const _patchedPrototypes = new WeakSet();
+        const _initialize = Window_Help.prototype.initialize;
+        Window_Help.prototype.initialize = function () {
+            const result = _initialize.apply(this, arguments);
+            const prototype = Object.getPrototypeOf(this);
+            if (
+                this.constructor.name !== 'Window_PluginDesc' ||
+                !Object.prototype.hasOwnProperty.call(prototype, 'textWidthEx') ||
+                !Object.prototype.hasOwnProperty.call(prototype, 'processNormalCharacter') ||
+                _patchedPrototypes.has(prototype)
+            ) return result;
+            const _processNC = prototype.processNormalCharacter;
+            prototype.processNormalCharacter = function () {
+                return TranslationManager.skipPluginTrans(() => _processNC.apply(this, arguments));
+            };
+            _patchedPrototypes.add(prototype);
+            return result;
+        };
+        Window_Help._jtRS_RefreshManagerPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -17371,6 +17668,23 @@
     //1.0.0
     //MZ
     //not sure if mtool can handle this
+
+    //RS_Hangul.js
+    //1.0.5
+    //MV
+    //name input retrans discard
+    //RS_Window_KoreanNameInput.js
+    //1.0.3
+    //MV
+    //RS_Window_KorNameEdit.js
+    //1.6.12
+    //MV
+    //0.5.2
+    //MZ
+    //RS_Window_SpanishNameInput.js
+    //1.0.1
+    //MV
+    //similar reason
 
     //#endregion
 
@@ -17846,6 +18160,11 @@
         patch_CBR_menu_equip();
         patch_CBR_menu_item();
         patch_CBR_tsuri();
+        patch_RS_ItemStream();
+        patch_RS_MenuInformation();
+        patch_RS_MessageAlign();
+        patch_RS_MessageSystem();
+        patch_RS_RefreshManager();
     };
     //#endregion
 
