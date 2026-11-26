@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.60.10.5 biud436(RS) plugins primary support
+ * @patch ver 0.61.10.6 soryu_rpmaker/蒼竜(SoR) plugins limited support
+ *        ver 0.60.10.5 biud436(RS) plugins primary support
  *        ver 0.59.10.10 COBRA/KOBRA(CBR) plugins partial support
  *        ver 0.58.10.5 Thirop/シロップ(TRP) plugins limited support
  *        ver 0.57.10.1 Asyun3i9t/Hidetoshi Kawaguchi/えーしゅん/大海工房 plugins primary support
@@ -74,7 +75,7 @@
  *  さうと/shirakamisauto; ゆわか/yuwaka; うたかたの夢跡/赤月 智平/あかつき ともひら/utakata;
  *  ここからリスポーン/Naoya/ibakip; Baizan/into_vision/バイザン; アクマの脳髄/河原 つつみ/akunou/tsutumi(AKUNOU);
  *  Sigureya/effekseer; IdiotException(EXC); ponidog/ぽに犬(ponidog);
- *  Yuki Katsura/kryptos_nv/inazumasoft:Shick
+ *  Yuki Katsura/kryptos_nv/inazumasoft:Shick; 木下英一/kinoei
  *
  * @help
  * This plugin loads a 'translations.json' file from the 'www' folder and uses it to translate various text strings in the game.
@@ -17208,6 +17209,215 @@
         Window_Help._jtRS_RefreshManagerPatched = true;
     }
 
+    //SoR_BattleTargetCursor_MZ.js
+    //1.00
+    //MZ
+    function patch_SoR_BattleTargetCursor_MZ() {
+        if (
+            typeof Scene_Battle.prototype.create_SoRActionIndicator !== 'function' ||
+            Scene_Battle._jtSoR_BattleTargetCursor_MZPatched
+        ) return;
+        function translationIsSuppressed() {
+            return TranslationManager._translationDisableDepth > 0 ||
+                TranslationManager._translatedSkipDepth > 0;
+        };
+        const _createSoRAI = Scene_Battle.prototype.create_SoRActionIndicator;
+        Scene_Battle.prototype.create_SoRActionIndicator = function () {
+            const result = _createSoRAI.apply(this, arguments);
+            const indicator = this._SoR_battleActIndicator;
+            const _setAction = indicator.setAction;
+            const _setText = indicator.setText;
+            const _writeContents = indicator.writeContents;
+            let actionIconPrefix = '';
+            indicator.setAction = function (action) {
+                if (translationIsSuppressed()) return _setAction.apply(this, arguments);
+                const iconIndex = action._item.object().iconIndex;
+                const previous = actionIconPrefix;
+                actionIconPrefix = iconIndex != 0 ? '\\i[' + iconIndex + ']' : '';
+                try { return _setAction.apply(this, arguments); }
+                finally { actionIconPrefix = previous; }
+            };
+            indicator.setText = function (iconID, Side, tx, timer) {
+                if (translationIsSuppressed()) return _setText.apply(this, arguments);
+                const translatedText = TranslationManager.translate(tx);
+                return TranslationManager.skipPluginTrans(() => _setText.call(this, iconID, Side, translatedText, timer));
+            };
+            indicator.writeContents = function (name) {
+                if (translationIsSuppressed()) return _writeContents.apply(this, arguments);
+                const prefix = name.startsWith(actionIconPrefix) ? actionIconPrefix : '';
+                const translatedName = TranslationManager.translate(name.slice(prefix.length));
+                return TranslationManager.skipPluginTrans(() => _writeContents.call(this, prefix + translatedName));
+            };
+            return result;
+        };
+        Scene_Battle._jtSoR_BattleTargetCursor_MZPatched = true;
+    }
+
+    //SoR_BattleRingCommand_MZ_Alpha.js
+    //1.21
+    //MZ
+    function patch_SoR_BattleRingCommand_MZ_Alpha() {
+        if (
+            typeof Scene_Battle.prototype.SoR_RingBatCommand_init !== 'function' ||
+            Scene_Battle._jtSoR_BattleRingCommand_MZ_AlphaPatched
+        ) return;
+        const _SoR_RBCI = Scene_Battle.prototype.SoR_RingBatCommand_init;
+        Scene_Battle.prototype.SoR_RingBatCommand_init = function () {
+            const result = _SoR_RBCI.apply(this, arguments);
+            const ring = this.SoR_ringbcom;;
+            if (!ring || typeof ring.loadRingCommandImages !== 'function') return result;
+            const _loadRCI = ring.loadRingCommandImages;
+            ring.loadRingCommandImages = function (actorCommandWindow) {
+                const restoredNames = [];
+                try {
+                    for (const command of actorCommandWindow._list) {
+                        const symbol = command.symbol;
+                        if (symbol !== 'attack' && symbol !== 'guard' && symbol !== 'item') continue;
+                        const displayName = command.name;
+                        if (displayName !== TextManager[symbol]) continue;
+                        const rawName = TranslationManager.fetchRawData(() => TextManager[symbol]);
+                        if (rawName === displayName) continue;
+                        restoredNames.push({ command, displayName });
+                        command.name = rawName;
+                    }
+                    return _loadRCI.apply(this, arguments);
+                } finally {
+                    for (const entry of restoredNames) entry.command.name = entry.displayName;
+                }
+            };
+            return result;
+        };
+        Scene_Battle._jtSoR_BattleRingCommand_MZ_AlphaPatched = true;
+    }
+
+    //SoR_BattleStateHelpWindow_MZ.js
+    //1.10
+    //MZ
+    function patch_SoR_BattleStateHelpWindow_MZ() {
+        if (
+            typeof DataManager.SoRBSHW !== 'function' ||
+            typeof Scene_Battle.prototype.callStateHelpWindow !== 'function' ||
+            DataManager._jtSoR_BattleStateHelpWindow_MZPatched
+        ) return;
+        const _callSHW = Scene_Battle.prototype.callStateHelpWindow;
+        Scene_Battle.prototype.callStateHelpWindow = function () {
+            const result = TranslationManager.fetchRawData(() => _callSHW.apply(this, arguments));
+            const list = this._SoRStateHelpWindow;;
+            const _refresh = list.refresh;
+            list.refresh = function () {
+                return TranslationManager.fetchRawData(() => _refresh.apply(this, arguments));
+            };
+            const _initializeSH = list.initializeStateHelp;
+            list.initializeStateHelp = function () {
+                const result = _initializeSH.apply(this, arguments);
+                const detail = SceneManager._scene._SoRStateHelpWindow_SHwindow;
+                const _drawHT = detail.drawhelpText;
+                detail.drawhelpText = function (text, x, y, width, fontSize) {
+                    const data = this.targetData;
+                    //fragile
+                    const field = fontSize === 21 ? 'name' : fontSize === 18 ? 'description' : null;
+                    if (data && field) {
+                        const value = data[field];
+                        if (typeof value === 'string' && value !== TranslationManager.getRawData(data, field)) {
+                            return TranslationManager.skipPluginTrans(() => _drawHT.apply(this, arguments));
+                        }
+                    }
+                    return _drawHT.apply(this, arguments);
+                };
+                return result;
+            };
+            return result;
+        };
+        DataManager._jtSoR_BattleStateHelpWindow_MZPatched = true;
+    }
+
+    //SoR_EncyclopediaForEnemies_MZ.js
+    //1.11
+    //MZ
+    function patch_SoR_EncyclopediaForEnemies_MZ() {
+        if (
+            typeof Game_Temp.prototype.CallEnemyEncyclopedia !== 'function' ||
+            Game_Temp._jtSoR_EncyclopediaForEnemies_MZPatched
+        ) return;
+        const _patchedPrototypes = new WeakSet();
+        const _initialize = Window_Selectable.prototype.initialize;
+        Window_Selectable.prototype.initialize = function () {
+            const result = _initialize.apply(this, arguments);
+            if (this.constructor.name !== 'Window_EncylopediaEnemyList') return result;
+            const prototype = Object.getPrototypeOf(this);
+            if (_patchedPrototypes.has(prototype)) return result;
+            const _hideID = prototype.hideItemDetail;
+            //remove the Dynamic structure
+            prototype.hideItemDetail = function (item) {
+                if (!Object.prototype.hasOwnProperty.call(item, 'name')) {
+                    Object.defineProperty(item, 'name', {
+                        value: undefined, writable: true, enumerable: true, configurable: true
+                    });
+                }
+                return _hideID.apply(this, arguments);
+            };
+            _patchedPrototypes.add(prototype);
+            return result;
+        };
+        Game_Temp._jtSoR_EncyclopediaForEnemies_MZPatched = true;
+    }
+
+    //SoR_MessageBackLog_MZ.js
+    //1.46
+    //MZ
+    function patch_SoR_MessageBackLog_MZ() {
+        if (
+            typeof Game_Actor.prototype.SoR_showAddedStates !== 'function' ||
+            typeof Game_Actor.prototype.SoR_showRemovedStates !== 'function' ||
+            typeof Game_Temp.prototype.DeleteCSQ_SoRBacklog !== 'function' ||
+            Game_Temp._jtSoR_MessageBackLog_MZPatched
+        ) return;
+        const _patchedPrototypes = new WeakSet();
+        const _initialize = Window_Base.prototype.initialize;
+        Window_Base.prototype.initialize = function () {
+            const prototype = Object.getPrototypeOf(this);
+            if (this.constructor.name === 'LogMesWindow' &&
+                typeof prototype.DrawMessageTexts === 'function' &&
+                typeof prototype.DrawNameBox === 'function' &&
+                !_patchedPrototypes.has(prototype)
+            ) {
+                const _drawMT = prototype.DrawMessageTexts;
+                prototype.DrawMessageTexts = function () {
+                    const _rbs = this.rbs;
+                    if (_rbs && TranslationManager._translationDisableDepth === 0 && TranslationManager._translatedSkipDepth === 0) {
+                        this.rbs = _rbs.map(function (line) {
+                            return line && line.map(function (entry) {
+                                return Object.assign({}, entry, { rb: TranslationManager.translate(entry.rb) });
+                            });
+                        });
+                    }
+                    try { return TranslationManager.disablePluginTrans(() => _drawMT.apply(this, arguments)); }
+                    finally { this.rbs = _rbs; }
+                };
+                _patchedPrototypes.add(prototype);
+            };
+            return _initialize.apply(this, arguments);
+        };
+        Game_Temp._jtSoR_MessageBackLog_MZPatched = true;
+    }
+
+    //SoR_MessageExtension_MZ.js
+    //1.55
+    //MZ
+    //typical ruby inline
+    function patch_SoR_MessageExtension_MZ() {
+        if (
+            typeof Window_Options.prototype.addSoR_MSGSpeedOption !== 'function' ||
+            typeof Window_Options.prototype.addSoR_MSGSkipOption !== 'function' ||
+            Window_Options._jtSoR_MessageExtension_MZPatched
+        ) return;
+        const _flushTS = Window_Message.prototype.flushTextState;
+        Window_Message.prototype.flushTextState = function () {
+            return TranslationManager.skipPluginTrans(() => _flushTS.apply(this, arguments));
+        };
+        Window_Options._jtSoR_MessageExtension_MZPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -17685,6 +17895,11 @@
     //1.0.1
     //MV
     //similar reason
+
+    //LevelUpMessagePlus.js
+    //1.0.1
+    //MZ
+    // \LEVELUP might not work well when targeting eng trans
 
     //#endregion
 
@@ -18165,6 +18380,12 @@
         patch_RS_MessageAlign();
         patch_RS_MessageSystem();
         patch_RS_RefreshManager();
+        patch_SoR_BattleTargetCursor_MZ();
+        patch_SoR_BattleRingCommand_MZ_Alpha();
+        patch_SoR_BattleStateHelpWindow_MZ();
+        patch_SoR_EncyclopediaForEnemies_MZ();
+        patch_SoR_MessageBackLog_MZ();
+        patch_SoR_MessageExtension_MZ();
     };
     //#endregion
 
