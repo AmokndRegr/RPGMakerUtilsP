@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.62.10.1 birdwind/kappi_bw/カッピ(Kpp) plugins primary support
+ * @patch ver 0.63.05.1 Artemis(ARTM) MZ plugins primary support
+ *        ver 0.62.10.1 birdwind/kappi_bw/カッピ(Kpp) plugins primary support
  *        ver 0.61.10.6 soryu_rpmaker/蒼竜(SoR) plugins limited support
  *        ver 0.60.10.5 biud436(RS) plugins primary support
  *        ver 0.59.10.10 COBRA/KOBRA(CBR) plugins partial support
@@ -76,7 +77,7 @@
  *  さうと/shirakamisauto; ゆわか/yuwaka; うたかたの夢跡/赤月 智平/あかつき ともひら/utakata;
  *  ここからリスポーン/Naoya/ibakip; Baizan/into_vision/バイザン; アクマの脳髄/河原 つつみ/akunou/tsutumi(AKUNOU);
  *  Sigureya/effekseer; IdiotException(EXC); ponidog/ぽに犬(ponidog);
- *  Yuki Katsura/kryptos_nv/inazumasoft:Shick; 木下英一/kinoei
+ *  Yuki Katsura/kryptos_nv/inazumasoft:Shick; 木下英一/kinoei; CACAO/cacao_soft(CAO)
  *
  * @help
  * This plugin loads a 'translations.json' file from the 'www' folder and uses it to translate various text strings in the game.
@@ -17446,6 +17447,49 @@
         Window_Selectable._jtKpp_PictureBattleCommandCompactPatched = true;
     }
 
+    //ARTM_PlayerSensorMZ.js
+    //1.3.7
+    //MZ
+    function patch_ARTM_PlayerSensorMZ() {
+        if (
+            typeof Game_System.prototype.getTrackingResume_Artm !== 'function' ||
+            typeof Game_System.prototype.clearTrackingResume_Artm !== 'function' ||
+            typeof Spriteset_Map === 'undefined' ||
+            typeof Spriteset_Map.prototype.createViewRange !== 'function' ||
+            typeof Spriteset_Map.prototype.updateViewRange !== 'function' ||
+            Game_System._jtARTM_PlayerSensorMZPatched
+        ) return;
+
+        function wrapRawConversion(prototype, method) {
+            const ori = prototype[method];
+            prototype[method] = function () {
+                return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => ori.apply(this, arguments)));
+            };
+        };
+        wrapRawConversion(Game_Player.prototype, 'reserveTransfer');
+
+        const patchedPrototypes = new WeakSet();
+        function wrapViewRangeCreation(method) {
+            const ori = Spriteset_Map.prototype[method];
+            Spriteset_Map.prototype[method] = function () {
+                const result = ori.apply(this, arguments);
+                const sprite = this._viewRangeSprites && this._viewRangeSprites[0];
+                if (sprite) {
+                    const prototype = Object.getPrototypeOf(sprite);
+                    if (!patchedPrototypes.has(prototype) && typeof prototype.createBitmap === 'function' && typeof prototype.updateBitmap === 'function') {
+                        wrapRawConversion(prototype, 'createBitmap');
+                        wrapRawConversion(prototype, 'updateBitmap');
+                        patchedPrototypes.add(prototype);
+                    }
+                }
+                return result;
+            };
+        };
+        wrapViewRangeCreation('createViewRange');
+        wrapViewRangeCreation('updateViewRange');
+        Game_System._jtARTM_PlayerSensorMZPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -17928,6 +17972,11 @@
     //1.0.1
     //MZ
     // \LEVELUP might not work well when targeting eng trans
+
+    //ARTM_StatePopupCommandMZ.js
+    //1.40
+    //MZ
+    //dunno how mtool handle SPCMZ_DETAIL
 
     //#endregion
 
@@ -18415,6 +18464,7 @@
         patch_SoR_MessageBackLog_MZ();
         patch_SoR_MessageExtension_MZ();
         patch_Kpp_PictureBattleCommandCompact();
+        patch_ARTM_PlayerSensorMZ();
     };
     //#endregion
 
