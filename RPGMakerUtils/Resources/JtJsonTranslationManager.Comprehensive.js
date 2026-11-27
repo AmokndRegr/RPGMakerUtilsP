@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.61.10.6 soryu_rpmaker/蒼竜(SoR) plugins limited support
+ * @patch ver 0.62.10.1 birdwind/kappi_bw/カッピ(Kpp) plugins primary support
+ *        ver 0.61.10.6 soryu_rpmaker/蒼竜(SoR) plugins limited support
  *        ver 0.60.10.5 biud436(RS) plugins primary support
  *        ver 0.59.10.10 COBRA/KOBRA(CBR) plugins partial support
  *        ver 0.58.10.5 Thirop/シロップ(TRP) plugins limited support
@@ -17418,6 +17419,33 @@
         Window_Options._jtSoR_MessageExtension_MZPatched = true;
     }
 
+    //Kpp_PictureBattleCommandCompact.js
+    //MZ
+    function patch_Kpp_PictureBattleCommandCompact() {
+        if (
+            typeof Window_Selectable.prototype.createSpritePictureCommand !== 'function' ||
+            typeof Window_Selectable.prototype.drawStaticPictureCommand !== 'function' ||
+            Window_Selectable._jtKpp_PictureBattleCommandCompactPatched
+        ) return;
+        const params = PluginManager.parameters('Kpp_PictureBattleCommandCompact');
+        const freeCommands = JSON.parse(params.fileFreeCommand || '[]').map(function (entry) { return JSON.parse(entry); });
+        function preserveCommandNames(windowClass, targetWindow, pictureFile) {
+            const prototype = windowClass.prototype;
+            if (
+                !pictureFile ||
+                !Object.prototype.hasOwnProperty.call(prototype, 'pictureName') ||
+                !freeCommands.some(function (command) { return command.targetWindow === targetWindow; })
+            ) return;
+            const _makeCL = prototype.makeCommandList;
+            prototype.makeCommandList = function () {
+                return TranslationManager.fetchRawData(() => _makeCL.apply(this, arguments));
+            };
+        };
+        preserveCommandNames(Window_PartyCommand, 'Window_PartyCommand', parameters.fileFight);
+        preserveCommandNames(Window_ActorCommand, 'Window_ActorCommand', parameters.fileAttack);
+        Window_Selectable._jtKpp_PictureBattleCommandCompactPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -18386,6 +18414,7 @@
         patch_SoR_EncyclopediaForEnemies_MZ();
         patch_SoR_MessageBackLog_MZ();
         patch_SoR_MessageExtension_MZ();
+        patch_Kpp_PictureBattleCommandCompact();
     };
     //#endregion
 
