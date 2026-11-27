@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.64.10.1 gere-gere/げれげれ(GR) plugins primary support
+ * @patch ver 0.65.05.1 maguros/maguros3 MZ plugins primary support
+ *        ver 0.64.10.1 gere-gere/げれげれ(GR) plugins primary support
  *        ver 0.63.05.1 Artemis(ARTM) MZ plugins primary support
  *        ver 0.62.10.1 birdwind/kappi_bw/カッピ(Kpp) plugins primary support
  *        ver 0.61.10.6 soryu_rpmaker/蒼竜(SoR) plugins limited support
@@ -17510,6 +17511,22 @@
         DataManager._jtGR_AddMapnameToSavePatched = true;
     }
 
+    //LotteryGenerator.js
+    //1.0.2
+    //MZ
+    function patch_LotteryGenerator() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof PluginManager._commands['LotteryGenerator:START_LOTTERY'] !== 'function' ||
+            PluginManager._jtLotteryGeneratorPatched
+        ) return;
+        const _startL = PluginManager._commands['LotteryGenerator:START_LOTTERY'];
+        PluginManager._commands['LotteryGenerator:START_LOTTERY'] = function () {
+            return TranslationManager.fetchRawData(() => _startL.apply(this, arguments));
+        };
+        PluginManager._jtLotteryGeneratorPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -18486,6 +18503,7 @@
         patch_Kpp_PictureBattleCommandCompact();
         patch_ARTM_PlayerSensorMZ();
         patch_GR_AddMapnameToSave();
+        patch_LotteryGenerator();
     };
     //#endregion
 
