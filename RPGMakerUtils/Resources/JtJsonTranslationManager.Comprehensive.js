@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.63.05.1 Artemis(ARTM) MZ plugins primary support
+ * @patch ver 0.64.10.1 gere-gere/げれげれ(GR) plugins primary support
+ *        ver 0.63.05.1 Artemis(ARTM) MZ plugins primary support
  *        ver 0.62.10.1 birdwind/kappi_bw/カッピ(Kpp) plugins primary support
  *        ver 0.61.10.6 soryu_rpmaker/蒼竜(SoR) plugins limited support
  *        ver 0.60.10.5 biud436(RS) plugins primary support
@@ -17490,6 +17491,25 @@
         Game_System._jtARTM_PlayerSensorMZPatched = true;
     }
 
+    //GR_AddMapnameToSave.js
+    //1.0.0
+    //MZ
+    function patch_GR_AddMapnameToSave() {
+        if (
+            typeof Window_SavefileList.prototype.drawMapName !== 'function' ||
+            DataManager._jtGR_AddMapnameToSavePatched
+        ) return;
+        const _makeSFI = DataManager.makeSavefileInfo;
+        DataManager.makeSavefileInfo = function () {
+            const info = _makeSFI.apply(this, arguments);
+            if (info && typeof info.mapname === 'string' && $dataMap &&
+                info.mapname === TranslationManager.getTranslatedData($dataMap, 'displayName')
+            ) info.mapname = TranslationManager.getRawData($dataMap, 'displayName');
+            return info;
+        };
+        DataManager._jtGR_AddMapnameToSavePatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -18465,6 +18485,7 @@
         patch_SoR_MessageExtension_MZ();
         patch_Kpp_PictureBattleCommandCompact();
         patch_ARTM_PlayerSensorMZ();
+        patch_GR_AddMapnameToSave();
     };
     //#endregion
 
