@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.66.05.2 cursed_steven/ノロワレ(CSVN) MZ plugins primary support
+ * @patch ver 0.67.05.1 Nao Endo/遠藤なお(NE) MZ plugins primary support
+ *        ver 0.66.05.2 cursed_steven/ノロワレ(CSVN) MZ plugins primary support
  *        ver 0.65.05.1 maguros/maguros3 MZ plugins primary support
  *        ver 0.64.10.1 gere-gere/げれげれ(GR) plugins primary support
  *        ver 0.63.05.1 Artemis(ARTM) MZ plugins primary support
@@ -17567,6 +17568,30 @@
         BattleManager._jtCSVN_enemyReinforcementPatched = true;
     }
 
+    //NE_ItemGets.js
+    //1.0.0
+    //MZ
+    function patch_NE_ItemGets() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            PluginManager._jtNE_ItemGetsPatched
+        ) return;
+        [
+            'GeneralItemGet',
+            'WeaponsGet',
+            'ArmorGet',
+            'BadgeGet',
+            'PowerUpItemGet'
+        ].forEach(command => {
+            const ori = PluginManager._commands['NE_ItemGets:' + command];
+            if (typeof ori !== 'function') return;
+            PluginManager._commands['NE_ItemGets:' + command] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        });
+        PluginManager._jtNE_ItemGetsPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -18546,6 +18571,7 @@
         patch_LotteryGenerator();
         patch_CSVN_tmpSavePartyActors();
         patch_CSVN_enemyReinforcement();
+        patch_NE_ItemGets();
     };
     //#endregion
 
