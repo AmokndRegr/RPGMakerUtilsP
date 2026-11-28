@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.65.05.1 maguros/maguros3 MZ plugins primary support
+ * @patch ver 0.66.05.2 cursed_steven/ノロワレ(CSVN) MZ plugins primary support
+ *        ver 0.65.05.1 maguros/maguros3 MZ plugins primary support
  *        ver 0.64.10.1 gere-gere/げれげれ(GR) plugins primary support
  *        ver 0.63.05.1 Artemis(ARTM) MZ plugins primary support
  *        ver 0.62.10.1 birdwind/kappi_bw/カッピ(Kpp) plugins primary support
@@ -13,7 +14,7 @@
  *        ver 0.57.10.1 Asyun3i9t/Hidetoshi Kawaguchi/えーしゅん/大海工房 plugins primary support
  *        ver 0.56.05.3 Tsumio/ツミオ/ブラウンチップ☆(Tsumio) MV plugins partial support
  *        ver 0.55.10.1 panda/werepanda.jp(PANDA) plugins primary support
- *        ver 0.54.10.7 kekee/ケケー(keke) plugins partial support
+ *        ver 0.54.10.7 kekee/ケケー/ケケーラボ(keke) plugins partial support
  *        ver 0.53.10.10 Awaya_Matana/あわやまたな(AWY) plugins partial support
  *        ver 0.52.10.3 knt1951/さすらいのトム plugins primary support
  *        ver 0.51.10.13 Souji Kenzaki/剣崎宗二(kz) plugins primary support
@@ -17527,6 +17528,45 @@
         PluginManager._jtLotteryGeneratorPatched = true;
     }
 
+    //CSVN_tmpSavePartyActors.js
+    //1.0.0
+    //MZ
+    function patch_CSVN_tmpSavePartyActors() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof Game_Temp.prototype.tmpSave !== 'function' ||
+            typeof Game_Temp.prototype.tmpLoad !== 'function' ||
+            Game_Temp._jtCSVN_tmpSavePartyActorsPatched
+        ) return;
+        const _tmpS = Game_Temp.prototype.tmpSave;
+        Game_Temp.prototype.tmpSave = function () {
+            const sourceActors = $gameActors._data;
+            const result = TranslationManager.fetchRawData(() => _tmpS.apply(this, arguments));
+            const savedActors = this._tempGameActors._data;
+            if (sourceActors && savedActors) {
+                sourceActors.forEach((actor, actorId) => TranslationManager.copyBoundFields(actor, savedActors[actorId]));
+            }
+            return result;
+        };
+        Game_Temp._jtCSVN_tmpSavePartyActorsPatched = true;
+    }
+
+    //CSVN_enemyReinforcement.js
+    //1.1.0
+    //MZ
+    function patch_CSVN_enemyReinforcement() {
+        if (
+            typeof BattleManager.onCallHelpSuccessed !== 'function' ||
+            typeof BattleManager.onCallHelpFailed !== 'function' ||
+            BattleManager._jtCSVN_enemyReinforcementPatched
+        ) return;
+        const _onCHS = BattleManager.onCallHelpSuccessed;
+        BattleManager.onCallHelpSuccessed = function () {
+            return TranslationManager.fetchRawData(() => _onCHS.apply(this, arguments));
+        };
+        BattleManager._jtCSVN_enemyReinforcementPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -18504,6 +18544,8 @@
         patch_ARTM_PlayerSensorMZ();
         patch_GR_AddMapnameToSave();
         patch_LotteryGenerator();
+        patch_CSVN_tmpSavePartyActors();
+        patch_CSVN_enemyReinforcement();
     };
     //#endregion
 
