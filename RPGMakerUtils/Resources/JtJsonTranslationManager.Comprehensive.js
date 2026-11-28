@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.67.05.1 Nao Endo/遠藤なお(NE) MZ plugins primary support
+ * @patch ver 0.68.10.10 tonbi/tonbijp/Tobishima-Factory/とんび﹫鳶嶋工房(TF) plugins primary support
+ *        ver 0.67.05.1 Nao Endo/遠藤なお(NE) MZ plugins primary support
  *        ver 0.66.05.2 cursed_steven/ノロワレ(CSVN) MZ plugins primary support
  *        ver 0.65.05.1 maguros/maguros3 MZ plugins primary support
  *        ver 0.64.10.1 gere-gere/げれげれ(GR) plugins primary support
@@ -81,7 +82,8 @@
  *  さうと/shirakamisauto; ゆわか/yuwaka; うたかたの夢跡/赤月 智平/あかつき ともひら/utakata;
  *  ここからリスポーン/Naoya/ibakip; Baizan/into_vision/バイザン; アクマの脳髄/河原 つつみ/akunou/tsutumi(AKUNOU);
  *  Sigureya/effekseer; IdiotException(EXC); ponidog/ぽに犬(ponidog);
- *  Yuki Katsura/kryptos_nv/inazumasoft:Shick; 木下英一/kinoei; CACAO/cacao_soft(CAO)
+ *  Yuki Katsura/kryptos_nv/inazumasoft:Shick; 木下英一/kinoei; CACAO/cacao_soft(CAO);
+ *  Shitsudo Kei/湿度ケイ; Toru Higuruma/ToruHiguruma/neofuji
  *
  * @help
  * This plugin loads a 'translations.json' file from the 'www' folder and uses it to translate various text strings in the game.
@@ -2210,21 +2212,253 @@
         Game_Interpreter._jtSystemSoundCustomizePatched = true;
     }
 
+    //TF_Core.js
+    //0.2.1.1
+    //MV
+    //not sure if its a valid plugin
+    function patch_TF_Core() {
+        if (
+            PluginManager._scripts.indexOf('TF_Core') < 0 ||
+            PluginManager._jtTF_CorePatched
+        ) return;
+        [Game_Variables.prototype, Game_Switches.prototype].forEach(prototype => {
+            ['valueByName', 'setValueByName'].forEach(method => {
+                const ori = prototype[method];
+                if (typeof ori !== 'function') return;
+                prototype[method] = function () {
+                    return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+                };
+            });
+        });
+        PluginManager._jtTF_CorePatched = true;
+    }
+
     //TF_LayeredMap.js
     //1.0.4.0
     //MV
-    //Wish this plugin gud luck in terms of compatibility itself
+    //rework after variable names dynamic structure shift
     function patch_TF_LayeredMap() {
-        if (typeof Game_Variables.prototype.valueByName !== 'function') return;
-        if (Game_Variables._jtTFLayeredMapPatched) return;
+        if (
+            Utils.RPGMAKER_NAME !== 'MV' ||
+            PluginManager._scripts.indexOf('TF_LayeredMap') < 0 ||
+            Game_Variables._jtTF_LayeredMapPatched
+        ) return;
+        const _valueBN = Game_Variables.prototype.valueByName;
+        if (typeof _valueBN === 'function') {
+            Game_Variables.prototype.valueByName = function () {
+                return TranslationManager.fetchRawData(() => _valueBN.apply(this, arguments));
+            };
+        }
+        Game_Variables._jtTF_LayeredMapPatched = true;
+    }
 
-        const _valueByName = Game_Variables.prototype.valueByName;
-        Game_Variables.prototype.valueByName = function (name) {
-            const result = TranslationManager.translate(name);
-            return _valueByName.call(this, result);
+    //TF_Condition.js
+    //0.11.1.1
+    //MV
+    function patch_TF_Condition() {
+        if (
+            PluginManager._scripts.indexOf('TF_Condition') < 0 ||
+            typeof Game_Interpreter.prototype.TF_checkLocation !== 'function' ||
+            Game_Interpreter._jtTF_ConditionPatched
+        ) return;
+        function _wrapRaw(owner, method) {
+            const ori = owner[method];
+            if (typeof ori !== 'function') return;
+            owner[method] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        };
+        [Game_Variables.prototype, Game_Switches.prototype].forEach(prototype => {
+            _wrapRaw(prototype, 'valueByName');
+            _wrapRaw(prototype, 'setValueByName');
+        });
+
+        if (Utils.RPGMAKER_NAME === 'MZ') {
+            ['TF_checkLocation', 'TF_checkFrontEvent', 'TF_checkHereEvent'].forEach(method => {
+                _wrapRaw(Game_Interpreter.prototype, method);
+            });
+            ['selfSwitch', 'checkSelfSwitch', 'checkLocation', 'checkFrontEvent', 'checkHereEvent'].forEach(command => {
+                _wrapRaw(PluginManager._commands, 'TF_Condition:' + command);
+            });
+            const pageConditions = new Set([
+                'conditionSwitch', 'conditionSelfSwitch', 'conditionMultiple',
+                'conditionCompare', 'conditionCompareText', 'conditionRange', 'conditionItem'
+            ]);
+            const _meetsC = Game_Event.prototype.meetsConditions;
+            Game_Event.prototype.meetsConditions = function (page) {
+                let pluginPath = null;
+                for (const command of page.list) {
+                    if (command.code === 108 || command.code === 408 || command.code === 657) continue;
+                    if (command.code !== 357) break;
+                    const path = command.parameters[0];
+                    const condition = command.parameters[1];
+                    if (Utils.extractFileName(path) !== 'TF_Condition' || !pageConditions.has(condition)) break;
+                    if (pluginPath !== null && path !== pluginPath) break;
+                    pluginPath = path;
+                    if (condition === 'conditionSelfSwitch') return TranslationManager.fetchRawData(() => _meetsC.apply(this, arguments));
+                }
+                return _meetsC.apply(this, arguments);
+            };
+            Game_Interpreter._jtTF_ConditionPatched = true;
+            return;
         }
 
-        Game_Variables._jtTFLayeredMapPatched = true;
+        ['TF_frontEvent', 'TF_hereEvent', 'TF_checkLocation'].forEach(method => {
+            _wrapRaw(Game_Interpreter.prototype, method);
+        });
+
+        const _pluginC = Game_Interpreter.prototype.pluginCommand;
+        Game_Interpreter.prototype.pluginCommand = function (command) {
+            const cmd = command.toUpperCase();
+            if (cmd === 'TF_SELF_SW' || cmd === 'TF_COMPARE') {
+                return TranslationManager.fetchRawData(() => _pluginC.apply(this, arguments));
+            }
+            return _pluginC.apply(this, arguments);
+        };
+
+        const _meetsC = Game_Event.prototype.meetsConditions;
+        Game_Event.prototype.meetsConditions = function (page) {
+            const first = page.list && page.list[0];
+            if (first && first.code === 356 && first.parameters[0].split(' ', 1)[0] === 'TF_STAY_IF') {
+                return TranslationManager.fetchRawData(() => _meetsC.apply(this, arguments));
+            }
+            return _meetsC.apply(this, arguments);
+        };
+        Game_Interpreter._jtTF_ConditionPatched = true;
+    }
+
+    //TF_CharEx.js
+    //0.15.0.0
+    //MV
+    //1.0.1.0
+    //MZ
+    function patch_TF_CharEx() {
+        if (
+            PluginManager._scripts.indexOf('TF_CharEx') < 0 ||
+            typeof Game_CharacterBase.prototype.TF_setCharPattern !== 'function' ||
+            Game_CharacterBase._jtTF_CharExPatched
+        ) return;
+        const _valueBN = Game_Variables.prototype.valueByName;
+        Game_Variables.prototype.valueByName = function () {
+            return TranslationManager.fetchRawData(() => _valueBN.apply(this, arguments));
+        };
+        if (Utils.RPGMAKER_NAME === 'MZ') {
+            const commands = Object.keys(PluginManager._commands).filter(key => key.indexOf('TF_CharEx:') === 0 && typeof PluginManager._commands[key] === 'function');
+            if (commands.length !== 0) {
+                commands.forEach(key => {
+                    const ori = PluginManager._commands[key];
+                    PluginManager._commands[key] = function () {
+                        return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+                    };
+                });
+            }
+        }
+        Game_CharacterBase._jtTF_CharExPatched = true;
+    }
+
+    //TF_VectorWindow.js
+    //0.6.0.1
+    //MV
+    function patch_TF_VectorWindow() {
+        if (
+            PluginManager._scripts.indexOf('TF_VectorWindow') < 0 ||
+            Game_Interpreter._jtTF_VectorWindowPatched
+        ) return;
+        const _pluginC = Game_Interpreter.prototype.pluginCommand;
+        Game_Interpreter.prototype.pluginCommand = function (command) {
+            if (typeof command !== 'string' || command.toUpperCase() !== 'TF_SET_WINDOW') {
+                return _pluginC.apply(this, arguments);
+            }
+            return TranslationManager.fetchRawData(() => _pluginC.apply(this, arguments));
+        };
+        Game_Interpreter._jtTF_VectorWindowPatched = true;
+    }
+
+    //TF_BalloonEx.js
+    //0.7.0.0
+    //MZ
+    function patch_TF_BalloonEx() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            PluginManager._scripts.indexOf('TF_BalloonEx') < 0 ||
+            PluginManager._jtTF_BalloonExPatched
+        ) return;
+        ['startBalloon', 'setBalloon', 'locateBalloon', 'stopBalloon'].forEach(command => {
+            const ori = PluginManager._commands['TF_BalloonEx:' + command];
+            if (typeof ori !== 'function') return;
+            PluginManager._commands['TF_BalloonEx:' + command] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        });
+        const _valueBN = Game_Variables.prototype.valueByName;
+        if (typeof _valueBN === 'function') {
+            Game_Variables.prototype.valueByName = function () {
+                return TranslationManager.fetchRawData(() => _valueBN.apply(this, arguments));
+            };
+        }
+        PluginManager._jtTF_BalloonExPatched = true;
+    }
+
+    //TF_ScreenUtil.js
+    //0.7.0.0
+    //MZ
+    function patch_TF_ScreenUtil() {
+        if (
+            PluginManager._scripts.indexOf('TF_ScreenUtil') < 0 ||
+            PluginManager._jtTF_ScreenUtilPatched
+        ) return;
+        const _valueBN = Game_Variables.prototype.valueByName;
+        if (typeof _valueBN === 'function') {
+            Game_Variables.prototype.valueByName = function () {
+                return TranslationManager.fetchRawData(() => _valueBN.apply(this, arguments));
+            };
+        }
+        PluginManager._jtTF_ScreenUtilPatched = true;
+    }
+
+    //TF_Shadow.js
+    //1.1.1.0
+    //MZ
+    function patch_TF_Shadow() {
+        if (
+            typeof Game_Actor.prototype.TF_shadowRadius !== 'function' ||
+            typeof Game_CharacterBase.prototype.TF_hasShadow !== 'function' ||
+            Game_Actor._jtTF_ShadowPatched
+        ) return;
+        ['hasShadow', 'shadowRadius', 'shadowY'].forEach(command => {
+            const ori = PluginManager._commands['TF_Shadow:' + command];
+            if (typeof ori !== 'function') return;
+            PluginManager._commands['TF_Shadow:' + command] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        });
+        Game_Actor._jtTF_ShadowPatched = true;
+    }
+
+    //TF_TransferEx.js
+    //0.0.0.2
+    //MZ
+    function patch_TF_TransferEx() {
+        if (Utils.RPGMAKER_NAME !== 'MZ' || PluginManager._jtTF_TransferExPatched) return;
+        const ori = PluginManager._commands['TF_TransferEx:halfTransfer'];
+        if (typeof ori !== 'function') return;
+        PluginManager._commands['TF_TransferEx:halfTransfer'] = function () {
+            return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+        };
+        PluginManager._jtTF_TransferExPatched = true;
+    }
+
+    //TF_Utility.js
+    //0.1.3.0
+    //MZ
+    function patch_TF_Utility() {
+        if (Utils.RPGMAKER_NAME !== 'MZ' || PluginManager._jtTF_UtilityPatched) return;
+        const ori = PluginManager._commands['TF_Utility:beforeMove'];
+        if (typeof ori !== 'function') return;
+        PluginManager._commands['TF_Utility:beforeMove'] = function () {
+            return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+        };
+        PluginManager._jtTF_UtilityPatched = true;
     }
 
     //RestrictionTargetSkill.js
@@ -18080,6 +18314,21 @@
     //MZ
     //dunno how mtool handle SPCMZ_DETAIL
 
+    //SkipFirstTitle.js
+    //1.0
+    //MV
+    //same browser mode title issue
+
+    //TF_MenuLauncher.js
+    //0.7.2.0
+    //MZ
+    //should be safe in most use cases
+
+    //TF_TextWindowMenu.js
+    //0.4.0.0
+    //MZ
+    //edge retrans
+
     //#endregion
 
     //#region Plugin
@@ -18114,7 +18363,16 @@
         patch_SimpleVoice_MZ();
         patch_PictureVariableSetting();
         patch_SystemSoundCustomize();
+        patch_TF_Core();
         patch_TF_LayeredMap();
+        patch_TF_Condition();
+        patch_TF_CharEx();
+        patch_TF_VectorWindow();
+        patch_TF_BalloonEx();
+        patch_TF_ScreenUtil();
+        patch_TF_Shadow();
+        patch_TF_TransferEx();
+        patch_TF_Utility();
         patch_RestrictionTargetSkill();
         patch_SelfSwitchTemporary();
         patch_DTextPicture();
