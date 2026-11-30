@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.70.05.1 bb-entertainment/BB_ENTER/ビービー(BB) MV plugins primary support
+ * @patch ver 0.71.05.1 Douraku/道楽(ds) MV plugins primary support
+ *        ver 0.70.05.1 bb-entertainment/BB_ENTER/ビービー(BB) MV plugins primary support
  *        ver 0.69.05.23 pota-gon/ポテトードラゴン MZ plugins primary support
  *        ver 0.68.10.10 tonbi/tonbijp/Tobishima-Factory/とんび﹫鳶嶋工房(TF) plugins primary support
  *        ver 0.67.05.1 Nao Endo/遠藤なお(NE) MZ plugins primary support
@@ -18689,6 +18690,23 @@
         Window_ActorCommand._jtBB_TP100itemPatched = true;
     }
 
+    //dsJobChange.js
+    //1.11.6
+    //MV
+    function patch_dsJobChange() {
+        if (
+            typeof dsJobChange === 'undefined' ||
+            !dsJobChange.Window_JobChange ||
+            typeof dsJobChange.Window_JobChange.prototype.refresh !== 'function' ||
+            TranslationManager._jtdsJobChangePatched
+        ) return;
+        const _refresh = dsJobChange.Window_JobChange.prototype.refresh;
+        dsJobChange.Window_JobChange.prototype.refresh = function () {
+            return TranslationManager.fetchRawData(() => _refresh.apply(this, arguments));
+        };
+        TranslationManager._jtdsJobChangePatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -19756,6 +19774,7 @@
         patch_CoreScript();
         patch_StartMembers();
         patch_BB_TP100item();
+        patch_dsJobChange();
     };
     //#endregion
 
