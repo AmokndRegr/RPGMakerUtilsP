@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.68.10.10 tonbi/tonbijp/Tobishima-Factory/とんび﹫鳶嶋工房(TF) plugins primary support
+ * @patch ver 0.69.05.23 pota-gon/ポテトードラゴン MZ plugins primary support
+ *        ver 0.68.10.10 tonbi/tonbijp/Tobishima-Factory/とんび﹫鳶嶋工房(TF) plugins primary support
  *        ver 0.67.05.1 Nao Endo/遠藤なお(NE) MZ plugins primary support
  *        ver 0.66.05.2 cursed_steven/ノロワレ(CSVN) MZ plugins primary support
  *        ver 0.65.05.1 maguros/maguros3 MZ plugins primary support
@@ -77,6 +78,7 @@
  *          4. SimpleMsgSideViewMZ related override
  *          5. enemy name in battle retrans? [Window_BattleEnemy.prototype, 'drawItem']/[Window_Help.prototype, 'drawBattler']/[Window_EnemyVisualSelect.prototype, 'updateWindowSize']/[Window_EnemyVisualSelect.prototype, 'refresh']
  *          6. TextScriptBase.js/PresetText.js not sure how to handle, plus zero usecase seen by far
+ *          7. Potadra__searchCache_get/Potadra__searchCache_set missing in potagon repo
  * @known compatible plugins
  *  しおいぬ/co_inu(PD); サンシロ/rev2nym/sanshiro(SAN); 坂本昌一郎/Shoichiro Sakamoto/sound sepher(SSEP);
  *  さうと/shirakamisauto; ゆわか/yuwaka; うたかたの夢跡/赤月 智平/あかつき ともひら/utakata;
@@ -17826,6 +17828,851 @@
         PluginManager._jtNE_ItemGetsPatched = true;
     }
 
+    //EquipWindows.js
+    //1.0.1
+    //MZ
+    function patch_EquipWindows() {
+        if (
+            PluginManager._scripts.indexOf('EquipWindows') < 0 ||
+            typeof Scene_Equip.prototype.createSkillWindow !== 'function' ||
+            Scene_Equip._jtEquipWindowsPatched
+        ) return;
+        const _createSW = Scene_Equip.prototype.createSkillWindow;
+        Scene_Equip.prototype.createSkillWindow = function () {
+            const result = _createSW.apply(this, arguments);
+            const skillWindow = this._skillWindow;
+            if (skillWindow && typeof skillWindow.setSkills === 'function') {
+                const _setS = skillWindow.setSkills;
+                skillWindow.setSkills = function () {
+                    //no idea wheres Potadra__searchCache_get defined
+                    //bypass cache
+                    return TranslationManager.fetchRawData(() => {
+                        const skills = $dataSkills;
+                        $dataSkills = skills.slice();
+                        try { return _setS.apply(this, arguments); }
+                        finally { $dataSkills = skills; }
+                    });
+                };
+            }
+            return result;
+        };
+        Scene_Equip._jtEquipWindowsPatched = true;
+    }
+
+    //Title.js
+    //1.4.1
+    //MZ
+    //super edge case
+    function patch_Title() {
+        if (
+            PluginManager._scripts.indexOf('Title') < 0 ||
+            typeof Scene_Title.prototype.drawVersion !== 'function' ||
+            Scene_Title._jtTitlePatched
+        ) return;
+        const _drawV = Scene_Title.prototype.drawVersion;
+        Scene_Title.prototype.drawVersion = function () {
+            return TranslationManager.fetchRawData(() => _drawV.apply(this, arguments));
+        };
+        Scene_Title._jtTitlePatched = true;
+    }
+
+    //CreateShop.js
+    //1.0.1
+    //MZ
+    function patch_CreateShop() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            PluginManager._scripts.indexOf('CreateShop') < 0 ||
+            typeof PluginManager._commands['CreateShop:create_shop'] !== 'function' ||
+            Scene_Menu._jtCreateShopPatched
+        ) return;
+        const _cmd = PluginManager._commands['CreateShop:create_shop'];
+        PluginManager._commands['CreateShop:create_shop'] = function () {
+            return TranslationManager.fetchRawData(() => _cmd.apply(this, arguments));
+        };
+        const _createS = Scene_Menu.prototype.create_shop;
+        if (typeof _createS === 'function') {
+            Scene_Menu.prototype.create_shop = function () {
+                return TranslationManager.fetchRawData(() => _createS.apply(this, arguments));
+            };
+        }
+        Scene_Menu._jtCreateShopPatched = true;
+    }
+
+    //EnemyLevel.js
+    //1.0.2
+    //MZ
+    function patch_EnemyLevel() {
+        if (
+            PluginManager._scripts.indexOf('EnemyLevel') < 0 ||
+            typeof Game_Enemy.prototype.level !== 'function' ||
+            Game_Enemy._jtEnemyLevelPatched
+        ) return;
+        //still tha searchCache thingy
+        function _wrapRaw(owner, method, withLookup) {
+            const ori = owner[method];
+            if (typeof ori !== 'function') return;
+            owner[method] = function () {
+                const invoke = () => ori.apply(this, arguments);
+                return TranslationManager.fetchRawData(() => withLookup ? withLookup(this, invoke) : invoke());
+            };
+        };
+        _wrapRaw(Game_Enemy.prototype, 'paramBase');
+        _wrapRaw(Game_Enemy.prototype, 'makeDropItems', (battler, invoke) => {
+            if (!battler.enemy().meta['ドロップ']) return invoke();
+            const items = $dataItems;
+            const weapons = $dataWeapons;
+            const armors = $dataArmors;
+            try {
+                $dataItems = items.slice();
+                $dataWeapons = weapons.slice();
+                $dataArmors = armors.slice();
+                return invoke();
+            } finally {
+                $dataItems = items;
+                $dataWeapons = weapons;
+                $dataArmors = armors;
+            }
+        });
+        _wrapRaw(Game_Enemy.prototype, 'makeActions', (battler, invoke) => {
+            if (!battler.enemy().meta['行動']) return invoke();
+            const skills = $dataSkills;
+            try {
+                $dataSkills = skills.slice();
+                return invoke();
+            } finally {
+                $dataSkills = skills;
+            }
+        });
+
+        _wrapRaw(Game_Enemy.prototype, 'name');
+        _wrapRaw(Game_Troop.prototype, 'enemyNames');
+        Game_Enemy._jtEnemyLevelPatched = true;
+    }
+
+    //ActorEquip.js
+    //1.0.4
+    //MZ
+    function patch_ActorEquip() {
+        if (
+            PluginManager._scripts.indexOf('ActorEquip') < 0 ||
+            Game_Actor._jtActorEquipPatched
+        ) return;
+        let lookupActors = null;
+        function withRawActorLookup(ori) {
+            if (typeof ori === 'function') {
+                return function () {
+                    const databaseActors = $dataActors;
+                    if (databaseActors === lookupActors) return ori.apply(this, arguments);
+                    const previous = lookupActors;
+                    lookupActors = databaseActors.slice();
+                    $dataActors = lookupActors;
+                    try { return TranslationManager.fetchRawData(() => ori.apply(this, arguments)); }
+                    finally {
+                        $dataActors = databaseActors;
+                        lookupActors = previous;
+                    }
+                };
+            }
+        };
+        Game_Actor.prototype.PotadraEquipItems = withRawActorLookup(Game_Actor.prototype.PotadraEquipItems);
+        Game_Actor.prototype.paramPlus = withRawActorLookup(Game_Actor.prototype.paramPlus);
+        Game_Actor.prototype.traitObjects = withRawActorLookup(Game_Actor.prototype.traitObjects);
+        Game_Actor.prototype.tradeItemWithParty = withRawActorLookup(Game_Actor.prototype.tradeItemWithParty);
+        Window_EquipItem.prototype.includes = withRawActorLookup(Window_EquipItem.prototype.includes);
+        Game_Actor._jtActorEquipPatched = true;
+    }
+
+    //ActorSpecialEquip.js
+    //1.0.1
+    //MZ
+    function patch_ActorSpecialEquip() {
+        if (
+            PluginManager._scripts.indexOf('ActorSpecialEquip') < 0 ||
+            Game_BattlerBase._jtActorSpecialEquipPatched
+        ) return;
+        const metaName = String(PluginManager.parameters('ActorSpecialEquip').ActorMetaName || 'アクター');
+        ['canEquipWeapon', 'canEquipArmor'].forEach(method => {
+            const ori = Game_BattlerBase.prototype[method];
+            Game_BattlerBase.prototype[method] = function (item) {
+                const list = item.meta && item.meta[metaName];
+                if (typeof list !== 'string' || !list.split('\n').some(entry => isNaN(entry.trim()))) return ori.apply(this, arguments);
+                const actors = $dataActors;
+                $dataActors = actors.slice();
+                try { return TranslationManager.fetchRawData(() => ori.apply(this, arguments)); }
+                finally { $dataActors = actors; }
+            };
+        });
+        Game_BattlerBase._jtActorSpecialEquipPatched = true;
+    }
+
+    //NoActorSpecialEquip.js
+    //1.0.1
+    //MZ
+    function patch_NoActorSpecialEquip() {
+        if (
+            PluginManager._scripts.indexOf('NoActorSpecialEquip') < 0 ||
+            Game_BattlerBase._jtNoActorSpecialEquipPatched
+        ) return;
+        const metaName = String(PluginManager.parameters('NoActorSpecialEquip').ActorMetaName || 'アクター以外');
+        ['canEquipWeapon', 'canEquipArmor'].forEach(method => {
+            const ori = Game_BattlerBase.prototype[method];
+            Game_BattlerBase.prototype[method] = function (item) {
+                const list = item.meta && item.meta[metaName];
+                if (typeof list !== 'string' || !list.split('\n').some(entry => isNaN(entry.trim()))) return ori.apply(this, arguments);
+                const actors = $dataActors;
+                $dataActors = actors.slice();
+                try { return TranslationManager.fetchRawData(() => ori.apply(this, arguments)); }
+                finally { $dataActors = actors; }
+            };
+        });
+        Game_BattlerBase._jtNoActorSpecialEquipPatched = true;
+    }
+
+    //EternalName.js
+    //1.4.5
+    //MZ
+    function patch_EternalName() {
+        if (
+            PluginManager._scripts.indexOf('EternalName') < 0 ||
+            Window_MapName._jtEternalNamePatched
+        ) return;
+        const _refresh = Window_MapName.prototype.refresh;
+        Window_MapName.prototype.refresh = function () {
+            return TranslationManager.fetchRawData(() => _refresh.apply(this, arguments));
+        };
+        Window_MapName._jtEternalNamePatched = true;
+    }
+
+    //SkillCost.js
+    //1.0.2
+    //MZ
+    function patch_SkillCost() {
+        if (
+            PluginManager._scripts.indexOf('SkillCost') < 0 ||
+            typeof Game_BattlerBase.prototype.skillItemCost !== 'function' ||
+            Game_BattlerBase._jtSkillCostPatched
+        ) return;
+        const itemTags = [
+            String(PluginManager.parameters('SkillCost').ItemCostMetaName || 'アイテム消費'),
+            String(PluginManager.parameters('SkillCost').ItemRateCostMetaName || 'アイテム割合消費')
+        ];
+        const _skillIC = Game_BattlerBase.prototype.skillItemCost;
+        Game_BattlerBase.prototype.skillItemCost = function (skill) {
+            const meta = skill.meta;
+            const usesItemName = meta && itemTags.some(tag => {
+                const value = meta[tag];
+                return value && typeof value === 'string' && isNaN(value.split(',', 1)[0].trim())
+            });
+            if (!usesItemName) return _skillIC.apply(this, arguments);
+            const items = $dataItems;
+            const weapons = $dataWeapons;
+            const armors = $dataArmors;
+            try {
+                $dataItems = items.slice();
+                $dataWeapons = weapons.slice();
+                $dataArmors = armors.slice();
+                return TranslationManager.fetchRawData(() => _skillIC.apply(this, arguments));
+            } finally {
+                $dataItems = items;
+                $dataWeapons = weapons;
+                $dataArmors = armors;
+            }
+        };
+        Game_BattlerBase._jtSkillCostPatched = true;
+    }
+
+    //SummonBattler.js
+    //1.0.2
+    //MZ
+    function patch_SummonBattler() {
+        if (
+            PluginManager._scripts.indexOf('SummonBattler') < 0 ||
+            typeof BattleManager.potadraAction !== 'function' ||
+            typeof Game_Actors.prototype.potadraDummyActor !== 'function' ||
+            Game_Actor._jtSummonBattlerPatched
+        ) return;
+        const params = PluginManager.parameters('SummonBattler');
+        const actorTag = String(params.SummonActorMetaName || 'アクター召喚');
+        const enemyTag = String(params.SummonEnemyMetaName || '敵キャラ召喚');
+        const faintTag = String(params.FaintMetaName || '戦闘不能スキル');
+        const firstDummyId = Number(params.DummyActorId || 0);
+        const actorFields = ['name', 'nickname', 'profile'];
+        let rawLookup = null;
+        function withRawLookup(callback) {
+            const previous = rawLookup;
+            rawLookup = { enteredRaw: TranslationManager.isRawData() };
+            try { return TranslationManager.fetchRawData(callback); }
+            finally { rawLookup = previous; }
+        };
+        function withOriginalView(callback) {
+            if (!rawLookup) return callback();
+            const current = rawLookup;
+            rawLookup = null;
+            try { return current.enteredRaw ? callback() : TranslationManager.fetchTranslatedData(callback); }
+            finally { rawLookup = current; }
+        };
+        //different handling
+        if (typeof window.Potadra__searchCache_get === 'function') {
+            const _getSearchCache = window.Potadra__searchCache_get;
+            window.Potadra__searchCache_get = function (table) {
+                if (rawLookup && (
+                    table === $dataActors ||
+                    table === $dataEnemies ||
+                    table === $dataSkills
+                )) return {};
+                return _getSearchCache.apply(this, arguments);
+            };
+        }
+        const _potadraA = BattleManager.potadraAction;
+        BattleManager.potadraAction = function (item) {
+            const meta = item.meta;
+            if (!meta || (!meta[actorTag] && !meta[enemyTag])) return _potadraA.apply(this, arguments);
+            return withRawLookup(() => _potadraA.apply(this, arguments));
+        };
+        const _potadraDA = Game_Actors.prototype.potadraDummyActor;
+        Game_Actors.prototype.potadraDummyActor = function (actorId) {
+            if (!rawLookup) return _potadraDA.apply(this, arguments);
+            const actor = $dataActors[actorId];
+            if (actor) {
+                actorFields.forEach(field => {
+                    if (actor[field] && typeof actor[field] === 'string') TranslationManager.translateDataField(actor, field);
+                });
+            }
+            return withOriginalView(() => _potadraDA.apply(this, arguments));
+        };
+        function hasNamedFaintSkill(data) {
+            const value = data.meta && data.meta[faintTag];
+            return typeof value === 'string' && value.split('\n').some(entry => isNaN(entry.trim()));
+        };
+        function wrapCollapse(prototype, actor) {
+            const _performC = prototype.performCollapse;
+            prototype.performCollapse = function () {
+                if (
+                    BattleManager._lost ||
+                    (actor && !(this.actorId() >= firstDummyId)) ||
+                    !hasNamedFaintSkill(actor ? this.actor() : this.enemy())
+                ) return _performC.apply(this, arguments);
+                return withRawLookup(() => _performC.apply(this, arguments));
+            };
+        };
+        function restoreViewAt(owner, method) {
+            const ori = owner[method];
+            if (typeof ori === 'function') {
+                owner[method] = function () {
+                    return withOriginalView(() => ori.apply(this, arguments));
+                };
+            }
+        };
+        wrapCollapse(Game_Actor.prototype, true);
+        wrapCollapse(Game_Enemy.prototype, false);
+        restoreViewAt(BattleManager, 'startAction');
+        restoreViewAt(Game_Troop.prototype, 'makeUniqueNames');
+        restoreViewAt(BattleManager, 'applySubstitute');
+        restoreViewAt(Game_Action.prototype, 'apply');
+        restoreViewAt(Window_BattleLog.prototype, 'displayActionResults');
+        Game_Actor._jtSummonBattlerPatched = true;
+    }
+
+    //GuardSkill.js
+    //1.0.0
+    //MZ
+    function patch_GuardSkill() {
+        if (
+            !PluginManager._scripts.includes('GuardSkill') ||
+            typeof Game_Actor.prototype.attackSkillId !== 'function' ||
+            typeof Game_Actor.prototype.guardSkillId !== 'function' ||
+            Game_Actor._jtGuardSkillPatched
+        ) return;
+        ['attackSkillId', 'guardSkillId'].forEach(method => {
+            const ori = Game_Actor.prototype[method];
+            Game_Actor.prototype[method] = function () {
+                const skills = $dataSkills;
+                $dataSkills = skills.slice();
+                try { return TranslationManager.fetchRawData(() => ori.apply(this, arguments)); }
+                finally { $dataSkills = skills; }
+            };
+        });
+        Game_Actor._jtGuardSkillPatched = true;
+    }
+
+    //MultiSkill.js
+    //1.3.9
+    //MZ
+    function patch_MultiSkill() {
+        if (
+            !PluginManager._scripts.includes('MultiSkill') ||
+            Game_Actor._jtMultiSkillPatched
+        ) return;
+        const methods = ['isLearnedSkill', 'learnSkill', 'forgetSkill', 'skills'];
+        if (PluginManager._scripts.includes('NameSkill') && typeof Game_Actor.prototype.skillIds === 'function') {
+            methods.push('skillIds');
+        }
+        let rawSkill = null;
+        methods.forEach(method => {
+            const ori = Game_Actor.prototype[method];
+            if (typeof ori !== 'function') return;
+            Game_Actor.prototype[method] = function () {
+                const skills = $dataSkills;
+                if (skills === rawSkill) return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+                const previous = rawSkill;
+                rawSkill = skills.slice();
+                $dataSkills = rawSkill;
+                try { return TranslationManager.fetchRawData(() => ori.apply(this, arguments)); }
+                finally {
+                    $dataSkills = skills;
+                    rawSkill = previous;
+                }
+            };
+        });
+        Game_Actor._jtMultiSkillPatched = true;
+    }
+
+    //SubSkills.js
+    //1.1.3
+    //MZ
+    //PreSkills.js
+    //1.1.3
+    //MZ
+    //possible retrans
+    function patch_SubSkills() {
+        if (
+            (!PluginManager._scripts.includes('SubSkills') && !PluginManager._scripts.includes('PreSkills')) ||
+            !BattleManager._potadraStartTurn ||
+            BattleManager._jtSubSkillsPatched
+        ) return;
+        const _startT = BattleManager.startTurn;
+        BattleManager.startTurn = function () {
+            const skills = $dataSkills;
+            $dataSkills = skills.slice();
+            try { return TranslationManager.fetchRawData(() => _startT.apply(this, arguments)); }
+            finally { $dataSkills = skills; }
+        };
+        BattleManager._jtSubSkillsPatched = true;
+    }
+
+    //MaxLevel.js
+    //1.0.1
+    //MZ
+    function patch_MaxLevel() {
+        if (
+            !PluginManager._scripts.includes('MaxLevel') ||
+            Game_Actor._jtMaxLevelPatched
+        ) return;
+        const _paramB = Game_Actor.prototype.paramBase;
+        Game_Actor.prototype.paramBase = function () {
+            return TranslationManager.fetchRawData(() => _paramB.apply(this, arguments));
+        };
+        if (PluginManager._scripts.includes('NameDatabase')) {
+            const _changeE = Game_Actor.prototype.changeExp;
+            const _displayLU = Game_Actor.prototype.displayLevelUp;
+            let expFrame = null;
+            Game_Actor.prototype.changeExp = function () {
+                if (!this.actor().meta['スキル'] && !this.currentClass().meta['スキル']) return _changeE.apply(this, arguments);
+                const previous = expFrame;
+                const skills = $dataSkills;
+                $dataSkills = skills.slice();
+                expFrame = { actor: this, rawDepth: TranslationManager._rawDataDepth };
+                try { return TranslationManager.fetchRawData(() => _changeE.apply(this, arguments)); }
+                finally {
+                    $dataSkills = skills;
+                    expFrame = previous;
+                }
+            };
+            Game_Actor.prototype.displayLevelUp = function () {
+                if (expFrame && expFrame.actor === this && expFrame.rawDepth === 0 && TranslationManager._rawDataDepth === 1) {
+                    return TranslationManager.fetchTranslatedData(() => _displayLU.apply(this, arguments));
+                }
+                return _displayLU.apply(this, arguments);
+            };
+        }
+        Game_Actor._jtMaxLevelPatched = true;
+    }
+
+    //Recover.js
+    //1.1.0
+    //MZ
+    function patch_Recover() {
+        if (
+            !PluginManager._scripts.includes('Recover') ||
+            Game_Actor._jtRecoverPatched
+        ) return;
+        const params = PluginManager.parameters('Recover');
+        const exceptStates = params.ExceptClearStates ? JSON.parse(params.ExceptClearStates) : [];
+        if (!exceptStates.some(value => isNaN(String(value)))) return;
+        const enabled = key => {
+            const value = params[key];
+            return value !== undefined && value !== '' && value !== 'false';
+        };
+        let lookup = null;
+        function wrapRecovery(owner, method) {
+            const ori = owner[method];
+            if (typeof ori !== 'function') return;
+            owner[method] = function () {
+                const states = $dataStates;
+                if (lookup && lookup.states === states && TranslationManager.isRawData()) return ori.apply(this, arguments);
+                const previous = lookup;
+                lookup = { states: states.slice(), enteredRaw: TranslationManager.isRawData() };
+                $dataStates = lookup.states;
+                try { return TranslationManager.fetchRawData(() => ori.apply(this, arguments)); }
+                finally {
+                    $dataStates = states;
+                    lookup = previous;
+                }
+            };
+        };
+        function wrapDisplay(owner, method) {
+            const ori = owner[method];
+            if (typeof ori !== 'function') return;
+            owner[method] = function () {
+                if (lookup && !lookup.enteredRaw) return TranslationManager.fetchTranslatedData(() => ori.apply(this, arguments));
+                return ori.apply(this, arguments);
+            };
+        };
+        if (enabled('BattleStartRecover') && enabled('StartClearStates')) {
+            wrapRecovery(BattleManager, 'startBattle');
+            wrapDisplay(BattleManager, 'displayStartMessages');
+        }
+        if (enabled('BattleEndRecover') && enabled('EndClearStates')) {
+            wrapRecovery(BattleManager, 'updateBattleEnd');
+        }
+        if (enabled('LevelUpRecover') && enabled('LevelClearStates')) {
+            wrapRecovery(Game_Actor.prototype, 'changeExp');
+            wrapRecovery(Game_Actor.prototype, 'changeLevel');
+            wrapDisplay(Game_Actor.prototype, 'displayLevelUp');
+        }
+        if (enabled('TpRecover')) {
+            wrapRecovery(Game_Interpreter.prototype, 'command314');
+        }
+        Game_Actor._jtRecoverPatched = true;
+    }
+
+    //NameCommand.js
+    //1.0.0
+    //MZ
+    function patch_NameCommand() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof PluginManager._commands['NameCommand:swap_actor'] !== 'function' ||
+            PluginManager._jtNameCommandPatched
+        ) return;
+        const _cmd = PluginManager._commands['NameCommand:swap_actor'];
+        const _cmd129 = Game_Interpreter.prototype.command129;
+        let activeLookup = null;
+        PluginManager._commands['NameCommand:swap_actor'] = function () {
+            const previous = activeLookup;
+            const actors = $dataActors;
+            const lookupActors = actors.slice();
+            $dataActors = lookupActors;
+            activeLookup = { interpreter: this, databaseActors: actors, wasRaw: TranslationManager.isRawData() };
+            try { return activeLookup.wasRaw ? _cmd.apply(this, arguments) : TranslationManager.fetchRawData(() => _cmd.apply(this, arguments)); }
+            finally {
+                if ($dataActors === lookupActors) $dataActors = actors;
+                activeLookup = previous;
+            }
+        };
+        Game_Interpreter.prototype.command129 = function () {
+            const lookup = activeLookup;
+            if (!lookup || lookup.interpreter !== this) return _cmd129.apply(this, arguments);
+            $dataActors = lookup.databaseActors;
+            activeLookup = null;
+            return lookup.wasRaw ? _cmd129.apply(this, arguments) : TranslationManager.fetchTranslatedData(() => _cmd129.apply(this, arguments));
+        };
+        PluginManager._jtNameCommandPatched = true;
+    }
+
+    //NameDatabase.js
+    //1.0.6
+    //MZ
+    function patch_NameDatabase() {
+        if (
+            !PluginManager._scripts.includes('NameDatabase') ||
+            Game_Actor._jtNameDatabasePatched
+        ) return;
+        const params = PluginManager.parameters('NameDatabase');
+        const enabled = value => value !== 'false' && value !== '' && value !== undefined;
+        const skills = { read: () => $dataSkills, write: value => { $dataSkills = value; } };
+        const states = { read: () => $dataStates, write: value => { $dataStates = value; } };
+        const weapons = { read: () => $dataWeapons, write: value => { $dataWeapons = value; } };
+        const armors = { read: () => $dataArmors, write: value => { $dataArmors = value; } };
+        function wrapNameLookup(owner, method, tables) {
+            const ori = owner[method];
+            if (typeof ori !== 'function') return;
+            owner[method] = function () {
+                const originals = tables.map(table => table.read());
+                try {
+                    tables.forEach((table, index) => {
+                        const data = originals[index];
+                        if (data) table.write(data.slice());
+                    });
+                    return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+                } finally {
+                    tables.forEach((table, index) => { table.write(originals[index]); });
+                }
+            };
+        };
+        const debugSkills = PluginManager._scripts.includes('Debug') && enabled(PluginManager.parameters('Debug').DebugSkill);
+        if (enabled(params.Learning) || debugSkills) wrapNameLookup(Game_Actor.prototype, 'initSkills', [skills]);
+        if (enabled(params.Learning) || enabled(params.ActorLearning)) wrapNameLookup(Game_Actor.prototype, 'learnNamedSkills', [skills]);
+        if (enabled(params.ActorEquip) && !Utils.isOptionValid('btest')) wrapNameLookup(Game_Actor.prototype, 'initEquips', [weapons, armors]);
+        if (enabled(params.AddSkill)) wrapNameLookup(Game_Actor.prototype, 'addedSkills', [skills]);
+        if (enabled(params.SealSkill)) wrapNameLookup(Game_BattlerBase.prototype, 'isSkillSealed', [skills]);
+        if (enabled(params.StateRate)) wrapNameLookup(Game_BattlerBase.prototype, 'stateRate', [states]);
+        if (enabled(params.StateResist)) wrapNameLookup(Game_BattlerBase.prototype, 'stateResistSet', [states]);
+        if (enabled(params.AttackStates)) {
+            wrapNameLookup(Game_BattlerBase.prototype, 'attackStates', [states]);
+            wrapNameLookup(Game_BattlerBase.prototype, 'attackStatesRate', [states]);
+        }
+        if (enabled(params.AddState) || enabled(params.RemoveState)) wrapNameLookup(Game_Action.prototype, 'apply', [states]);
+        Game_Actor._jtNameDatabasePatched = true;
+    }
+
+    //NameShop.js
+    //1.3.9
+    //MZ
+    function patch_NameShop() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof PluginManager._commands['NameShop:name_shop_item'] !== 'function' ||
+            PluginManager._jtNameShopPatched
+        ) return;
+        const _cmd = PluginManager._commands['NameShop:name_shop_item'];
+        PluginManager._commands['NameShop:name_shop_item'] = function (args) {
+            if (!args || !args.goods) return _cmd.apply(this, arguments);
+            const items = $dataItems;
+            const weapons = $dataWeapons;
+            const armors = $dataArmors;
+            try {
+                $dataItems = items.slice();
+                $dataWeapons = weapons.slice();
+                $dataArmors = armors.slice();
+                return TranslationManager.fetchRawData(() => _cmd.apply(this, arguments));
+            } finally {
+                $dataItems = items;
+                $dataWeapons = weapons;
+                $dataArmors = armors;
+            }
+        };
+        PluginManager._jtNameShopPatched = true;
+    }
+
+    //NameGetItem.js
+    //2.0.3
+    //MZ
+    function patch_NameGetItem() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            PluginManager._jtNameGetItemPatched
+        ) return;
+        const commandKeys = ['NameGetItem:get_item', 'NameGetItem:get_variable_item'].filter(key => typeof PluginManager._commands[key] === 'function');
+        if (!commandKeys.length) return;
+        const tableNames = ['$dataItems', '$dataWeapons', '$dataArmors'];
+        let activeLookup = null;
+        function restoreLookupTables(lookup) {
+            lookup.tables.forEach(table => {
+                if (window[table.name] === table.copy) window[table.name] = table.original;
+            });
+        };
+        commandKeys.forEach(key => {
+            const ori = PluginManager._commands[key];
+            PluginManager._commands[key] = function () {
+                const previous = activeLookup;
+                const tables = tableNames.map(name => {
+                    const original = window[name];
+                    return { name, original, copy: original.slice() };
+                });
+                const lookup = { tables, enteredRaw: TranslationManager.isRawData() };
+                activeLookup = lookup;
+                try {
+                    tables.forEach(table => { window[table.name] = table.copy; });
+                    return TranslationManager.fetchRawData(() => {
+                        lookup.rawDepth = TranslationManager._rawDataDepth;
+                        return ori.apply(this, arguments);
+                    });
+                } finally {
+                    restoreLookupTables(lookup);
+                    activeLookup = previous;
+                }
+            };
+        });
+        const _gainItem = Game_Party.prototype.gainItem;
+        Game_Party.prototype.gainItem = function () {
+            if (activeLookup) restoreLookupTables(activeLookup);
+            return _gainItem.apply(this, arguments);
+        };
+        function wrapNotification(owner, method) {
+            const ori = owner[method];
+            if (typeof ori !== 'function') return;
+            owner[method] = function () {
+                if (!activeLookup) return ori.apply(this, arguments);
+                const lookup = activeLookup;
+                restoreLookupTables(lookup);
+                activeLookup = null;
+                try {
+                    if (lookup.enteredRaw || TranslationManager._rawDataDepth !== lookup.rawDepth) {
+                        return ori.apply(this, arguments);
+                    }
+                    return TranslationManager.fetchTranslatedData(() => ori.apply(this, arguments));
+                } finally { activeLookup = lookup; }
+            };
+        };
+        if (PluginManager._scripts.includes('TinyGetInfoWndMZ')) {
+            ['command126', 'command127', 'command128'].forEach(method => {
+                wrapNotification(Game_Interpreter.prototype, method);
+            });
+        }
+        if ((PluginManager._scripts.includes('GetInformation') || PluginManager._scripts.includes('SKM_GetInformationMZ')) && typeof CommonPopupManager !== 'undefined') {
+            wrapNotification(CommonPopupManager, 'showInfo');
+        }
+        PluginManager._jtNameGetItemPatched = true;
+    }
+
+    //NameSwitch.js
+    //1.0.0
+    //MZ
+    function patch_NameSwitch() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            typeof PluginManager._commands['NameSwitch:switch_name'] !== 'function' ||
+            PluginManager._jtNameSwitchPatched
+        ) return;
+        const ori = PluginManager._commands['NameSwitch:switch_name'];
+        PluginManager._commands['NameSwitch:switch_name'] = function () {
+            return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+        };
+        PluginManager._jtNameSwitchPatched = true;
+    }
+
+    //RandomItem.js
+    //2.0.3
+    //MZ
+    function patch_RandomItem() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            !PluginManager._scripts.includes('RandomItem') ||
+            PluginManager._jtRandomItemPatched
+        ) return;
+        const keys = ['RandomItem:random_item', 'RandomItem:treasure_chest', 'RandomItem:felling', 'RandomItem:mining'].filter(key => typeof PluginManager._commands[key] === 'function');
+        if (!keys.length) return;
+        const tableNames = ['$dataItems', '$dataWeapons', '$dataArmors'];
+        let activeLookup = null;
+        keys.forEach(key => {
+            const ori = PluginManager._commands[key];
+            PluginManager._commands[key] = function () {
+                const previous = activeLookup;
+                const tables = tableNames.map(name => {
+                    const original = window[name];
+                    return { name: name, original: original, copy: original.slice() };
+                });
+                activeLookup = { tables: tables, enteredRaw: TranslationManager.isRawData() };
+                try {
+                    tables.forEach(table => { window[table.name] = table.copy; });
+                    return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+                } finally {
+                    tables.forEach(table => {
+                        if (window[table.name] === table.copy) window[table.name] = table.original;
+                    });
+                    activeLookup = previous;
+                }
+            };
+        });
+        function wrapHandoff(owner, method) {
+            const ori = owner[method];
+            if (typeof ori !== 'function') return;
+            owner[method] = function () {
+                if (!activeLookup) return ori.apply(this, arguments);
+                const lookup = activeLookup;
+                activeLookup = null;
+                lookup.tables.forEach(table => {
+                    if (window[table.name] === table.copy) window[table.name] = table.original;
+                });
+                try {
+                    if (lookup.enteredRaw || TranslationManager._rawDataDepth !== 1) return ori.apply(this, arguments);
+                    return TranslationManager.fetchTranslatedData(() => ori.apply(this, arguments));
+                } finally {
+                    lookup.tables.forEach(table => {
+                        if (window[table.name] === table.original) window[table.name] = table.copy;
+                    });
+                    activeLookup = lookup;
+                }
+            };
+        };
+        ['gainItem', 'gainGold'].forEach(method => wrapHandoff(Game_Party.prototype, method));
+        if (PluginManager._scripts.includes('TinyGetInfoWndMZ')) {
+            ['command125', 'command126', 'command127', 'command128'].forEach(method => wrapHandoff(Game_Interpreter.prototype, method));
+        }
+        PluginManager._jtRandomItemPatched = true;
+    }
+
+    //CoreScript.js
+    //1.0.0
+    //MZ
+    function patch_CoreScript() {
+        if (
+            !PluginManager._scripts.includes('CoreScript') ||
+            Game_Party._jtCoreScriptPatched
+        ) return;
+        const configuredItems = PluginManager.parameters('CoreScript').Items;
+        if (!configuredItems || JSON.parse(configuredItems).length === 0) return;
+        const _initAI = Game_Party.prototype.initAllItems;
+        Game_Party.prototype.initAllItems = function () {
+            const items = $dataItems;
+            const weapons = $dataWeapons;
+            const armors = $dataArmors;
+            try {
+                $dataItems = items.slice();
+                $dataWeapons = weapons.slice();
+                $dataArmors = armors.slice();
+                return TranslationManager.fetchRawData(() => _initAI.apply(this, arguments));
+            } finally {
+                $dataItems = items;
+                $dataWeapons = weapons;
+                $dataArmors = armors;
+            }
+        };
+        Game_Party._jtCoreScriptPatched = true;
+    }
+
+    //StartMembers.js
+    //1.0.1
+    //MZ
+    function patch_StartMembers() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            !PluginManager._scripts.includes('StartMembers') ||
+            Game_Party._jtStartMembersPatched
+        ) return;
+        const params = PluginManager.parameters('StartMembers');
+        const playProd = params.PlayProd !== 'false' && params.PlayProd !== '' && params.PlayProd !== undefined;
+        if (playProd && Utils.isOptionValid('test')) return;
+        if (!params.Actors || !JSON.parse(params.Actors).some(value => isNaN(String(value)))) return;
+        const _setupSM = Game_Party.prototype.setupStartingMembers;
+        Game_Party.prototype.setupStartingMembers = function () {
+            const actors = $dataActors;
+            const lookupActors = actors.slice();
+            const gameActors = $gameActors;
+            const _actor = gameActors.actor;
+            const desc = Object.getOwnPropertyDescriptor(gameActors, 'actor');
+            const wasRaw = TranslationManager.isRawData();
+            gameActors.actor = function () {
+                if ($dataActors !== lookupActors) return _actor.apply(this, arguments);
+                $dataActors = actors;
+                try {
+                    if (wasRaw) return _actor.apply(this, arguments);
+                    return TranslationManager.fetchTranslatedData(() => _actor.apply(this, arguments));
+                } finally { $dataActors = lookupActors; }
+            };
+            $dataActors = lookupActors;
+            try { return TranslationManager.fetchRawData(() => _setupSM.apply(this, arguments)); }
+            finally {
+                $dataActors = actors;
+                if (desc) Object.defineProperty(gameActors, 'actor', desc);
+                else delete gameActors.actor;
+            }
+        };
+        Game_Party._jtStartMembersPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -18329,6 +19176,40 @@
     //MZ
     //edge retrans
 
+    //SkillFace.js
+    //1.0.1
+    //MZ
+    //retrans n mismatch(spaces) ig
+
+    //GenerateWorld.js
+    //0.7.6
+    //MZ
+    //should be safe in shipping version?
+
+    //Erase.js
+    //1.0.0
+    //MZ
+    //retrans
+
+    //Highlight.js
+    //1.0.0
+    //MZ
+    //wont hurt much
+
+    //ExItem.js
+    //1.2.6
+    //MZ
+    //just pray \II[] is retained n recognized, with glossary during trans lol
+    //ExLevel.js
+    //1.0.1
+    //MZ
+    //ExSkill.js
+    //1.0.2
+    //MZ
+    //ExState.js
+    //1.0.3
+    //MZ
+
     //#endregion
 
     //#region Plugin
@@ -18830,6 +19711,29 @@
         patch_CSVN_tmpSavePartyActors();
         patch_CSVN_enemyReinforcement();
         patch_NE_ItemGets();
+        patch_EquipWindows();
+        patch_Title();
+        patch_CreateShop();
+        patch_EnemyLevel();
+        patch_ActorEquip();
+        patch_ActorSpecialEquip();
+        patch_NoActorSpecialEquip();
+        patch_EternalName();
+        patch_SkillCost();
+        patch_SummonBattler();
+        patch_GuardSkill();
+        patch_MultiSkill();
+        patch_SubSkills();
+        patch_MaxLevel();
+        patch_Recover();
+        patch_NameCommand();
+        patch_NameDatabase();
+        patch_NameShop();
+        patch_NameGetItem();
+        patch_NameSwitch();
+        patch_RandomItem();
+        patch_CoreScript();
+        patch_StartMembers();
     };
     //#endregion
 
