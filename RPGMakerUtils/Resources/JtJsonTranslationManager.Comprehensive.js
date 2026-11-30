@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.69.05.23 pota-gon/ポテトードラゴン MZ plugins primary support
+ * @patch ver 0.70.05.1 bb-entertainment/BB_ENTER/ビービー(BB) MV plugins primary support
+ *        ver 0.69.05.23 pota-gon/ポテトードラゴン MZ plugins primary support
  *        ver 0.68.10.10 tonbi/tonbijp/Tobishima-Factory/とんび﹫鳶嶋工房(TF) plugins primary support
  *        ver 0.67.05.1 Nao Endo/遠藤なお(NE) MZ plugins primary support
  *        ver 0.66.05.2 cursed_steven/ノロワレ(CSVN) MZ plugins primary support
@@ -31,7 +32,7 @@
  *        ver 0.43.05.2 Taku Aoi/Lunatlazur/あおいたく(Lunatlazur) MV plugins primary support
  *        ver 0.42.05.2 yamachan/Toshio Yamashita(RTK/RTK1) MV plugins support
  *        ver 0.41.10.5 HimeWorks/Hime(HIME) plugins primary support
- *        ver 0.40.05.3 hiz/ひず(Hz) MV plugins primary support
+ *        ver 0.40.05.3 hiz/ひず/ひち(Hz) MV plugins primary support
  *        ver 0.39.10.2 yakinori/焼きノリ/まったりツクール雑貨(YKNR) plugins support, disable when necessary
  *        ver 0.38.05.4 tyanosuke/茶の助/三軒茶屋（仮）(TYA) MV plugins primary support
  *        ver 0.37.05.2 riru/管理者：riru/ガラス細工の夢幻(riru) MV plugins primary support
@@ -57,7 +58,7 @@
  *        ver 0.18.05.1 krmbn0576/くらむぼん plugins primary support
  *        ver 0.17.10.14 SomeRanDev/SumRndmDde(SRD) plugins primary support
  *        ver 0.16.10.2 kido plugins support
- *        ver 0.15.10.24 newrpg/砂川赳(NRP) plugins primary support
+ *        ver 0.15.10.24 Takeshi Sunagawa/newrpg/砂川赳(NRP) plugins primary support
  *        ver 0.14.10.3 Estriole(EST) plugins primary support
  *        ver 0.13.10.6 Galv plugins primary support
  *        ver 0.12.05.10 VisuStella MZ plugins limited support
@@ -18673,6 +18674,21 @@
         Game_Party._jtStartMembersPatched = true;
     }
 
+    //BB_TP100item.js
+    //MV
+    function patch_BB_TP100item() {
+        if (
+            !PluginManager._scripts.includes('BB_TP100item') ||
+            typeof Window_ActorCommand.prototype.addItemCommand !== 'function' ||
+            Window_ActorCommand._jtBB_TP100itemPatched
+        ) return;
+        const _addIC = Window_ActorCommand.prototype.addItemCommand;
+        Window_ActorCommand.prototype.addItemCommand = function () {
+            return TranslationManager.fetchRawData(() => _addIC.apply(this, arguments));
+        };
+        Window_ActorCommand._jtBB_TP100itemPatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -19210,6 +19226,11 @@
     //1.0.3
     //MZ
 
+    //BB_CustomSaveWindow.js
+    //1.0.2
+    //MV
+    //typical browser mode
+
     //#endregion
 
     //#region Plugin
@@ -19734,6 +19755,7 @@
         patch_RandomItem();
         patch_CoreScript();
         patch_StartMembers();
+        patch_BB_TP100item();
     };
     //#endregion
 
