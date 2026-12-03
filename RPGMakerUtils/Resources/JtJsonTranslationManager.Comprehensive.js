@@ -2,7 +2,9 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.71.05.1 Douraku/道楽(ds) MV plugins primary support
+ * @patch ver 0.73.05.3 MihailJP MZ plugins primary support
+ *        ver 0.72.10.0 napiiey/なぴぃ(NAPI) plugins support on hold
+ *        ver 0.71.05.1 Douraku/道楽(ds) MV plugins primary support
  *        ver 0.70.05.1 bb-entertainment/BB_ENTER/ビービー(BB) MV plugins primary support
  *        ver 0.69.05.23 pota-gon/ポテトードラゴン MZ plugins primary support
  *        ver 0.68.10.10 tonbi/tonbijp/Tobishima-Factory/とんび﹫鳶嶋工房(TF) plugins primary support
@@ -87,7 +89,8 @@
  *  ここからリスポーン/Naoya/ibakip; Baizan/into_vision/バイザン; アクマの脳髄/河原 つつみ/akunou/tsutumi(AKUNOU);
  *  Sigureya/effekseer; IdiotException(EXC); ponidog/ぽに犬(ponidog);
  *  Yuki Katsura/kryptos_nv/inazumasoft:Shick; 木下英一/kinoei; CACAO/cacao_soft(CAO);
- *  Shitsudo Kei/湿度ケイ; Toru Higuruma/ToruHiguruma/neofuji
+ *  Shitsudo Kei/湿度ケイ; Toru Higuruma/ToruHiguruma/neofuji; drowsepost/canotun(DP);
+ *  nz_prism; RYBA/熱帯魚;
  *
  * @help
  * This plugin loads a 'translations.json' file from the 'www' folder and uses it to translate various text strings in the game.
@@ -18707,6 +18710,55 @@
         TranslationManager._jtdsJobChangePatched = true;
     }
 
+    //EnemyAnalysisSkill.js
+    //1 Oct 2020
+    //MZ
+    function patch_EnemyAnalysisSkill() {
+        if (
+            !PluginManager._scripts.includes('EnemyAnalysisSkill') ||
+            Utils.RPGMAKER_NAME !== 'MZ' || PluginManager._jtEnemyAnalysisSkillPatched
+        ) return;
+        ['analyzeEnemy', 'analyzeEnemyByIndex', 'analyzeEnemyByVariable'].forEach(command => {
+            const key = 'EnemyAnalysisSkill:' + command;
+            const ori = PluginManager._commands[key];
+            if (typeof ori !== 'function') return;
+            PluginManager._commands[key] = function () {
+                return TranslationManager.fetchRawData(() => ori.apply(this, arguments));
+            };
+        });
+        PluginManager._jtEnemyAnalysisSkillPatched = true;
+    }
+
+    //EnemySpecialActionSwitch.js
+    //MZ
+    function patch_EnemySpecialActionSwitch() {
+        if (
+            !PluginManager._scripts.includes('EnemySpecialActionSwitch') ||
+            Game_Battler._jtEnemySpecialActionSwitchPatched
+        ) return;
+        const _makeA = Game_Battler.prototype.makeActions;
+        Game_Battler.prototype.makeActions = function () {
+            return TranslationManager.fetchRawData(() => _makeA.apply(this, arguments));
+        };
+        Game_Battler._jtEnemySpecialActionSwitchPatched = true;
+    }
+
+    //TPBCastTime.js
+    //26 Sept 2020
+    //MZ
+    function patch_TPBCastTime() {
+        if (
+            PluginManager._scripts.indexOf('TPBCastTime') < 0 ||
+            typeof Window_BattleLog.prototype.displayInterrupt !== 'function' ||
+            Window_BattleLog._jtTPBCastTimePatched
+        ) return;
+        const _displayI = Window_BattleLog.prototype.displayInterrupt;
+        Window_BattleLog.prototype.displayInterrupt = function () {
+            return TranslationManager.fetchRawData(() => _displayI.apply(this, arguments));
+        };
+        Window_BattleLog._jtTPBCastTimePatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -19249,6 +19301,62 @@
     //MV
     //typical browser mode
 
+    //NAPI_AutoFaceGraphic.js
+    //2.0.0
+    //MV/MZ
+    //名前 表情キー「本文 removes 表情キー before trans, hence possible mismatch
+    //trans isnt stable as well
+
+    //NAPI_OriginalTextEscape.js
+    //1.1.0
+    //MV
+    //\OT[独自用語] \]独自用語 
+    //mask: highly likely whole string mismatch
+    //double trans: at least \OT[] n \]+space has to be preserved
+    //wont break the game anyway(
+
+    //NAPI_MapEdit.js
+    //0.1.0
+    //MV
+    //not a shipping plugin
+
+    //ConvertI18NTexts.js
+    //1.3.0
+    //MZ
+    //DisplayI18NTexts.js
+    //1.2.0
+    //MZ
+    //u wont need JtJson w/ those plugins
+
+    //PictureMessage.js
+    //1.4.2
+    //MZ
+    //隊長\AP[1右] => 隊長translatedCharName, possible mismatch in speakerName
+    //NovelGameUI.js
+    //1.3.4
+    //MZ
+    //speakerName possible retrans in log
+
+    //AutoSkillDescription.js
+    //MZ
+    //not a shipping plugin
+
+    //EX_ChangeName.js
+    //MZ
+    //I don even know wats this for
+    //might interfere w/ current assmuption: once gameActor modifed (by user) it wont be used in script logic
+    //this should be grouped into modification by design ig?
+
+    //ItemTargetInMessage.js
+    //23 Sept 2020
+    //MZ
+    //possible retrans
+
+    //SpeakInBattle.js
+    //26 Sept 2020
+    //MZ
+    //edge retrans
+
     //#endregion
 
     //#region Plugin
@@ -19775,6 +19883,9 @@
         patch_StartMembers();
         patch_BB_TP100item();
         patch_dsJobChange();
+        patch_EnemyAnalysisSkill();
+        patch_EnemySpecialActionSwitch();
+        patch_TPBCastTime();
     };
     //#endregion
 
