@@ -2,7 +2,8 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.73.05.3 MihailJP MZ plugins primary support
+ * @patch ver 0.74.10.5 kuroudo119/くろうど plugins support
+ *        ver 0.73.05.3 MihailJP MZ plugins primary support
  *        ver 0.72.10.0 napiiey/なぴぃ(NAPI) plugins support on hold
  *        ver 0.71.05.1 Douraku/道楽(ds) MV plugins primary support
  *        ver 0.70.05.1 bb-entertainment/BB_ENTER/ビービー(BB) MV plugins primary support
@@ -1297,6 +1298,7 @@
 
     function patch_GameActorNameFields() {
         if (Game_Actor._jtNameFieldPatched) return;
+        if (hasKRDMultiLang()) return;
 
         const _Game_Actor_setup = Game_Actor.prototype.setup;
         Game_Actor.prototype.setup = function (actorId) {
@@ -18759,6 +18761,227 @@
         Window_BattleLog._jtTPBCastTimePatched = true;
     }
 
+    //KRD_Ruby.js
+    //MV
+    function patch_KRD_Ruby() {
+        if (
+            PluginManager._scripts.indexOf('KRD_Ruby') < 0 ||
+            Window_Base._jtKRD_RubyPatched ||
+            typeof Window_Base.prototype.processRubyCharacter !== 'function'
+        ) return;
+        const _processRC = Window_Base.prototype.processRubyCharacter;
+        Window_Base.prototype.processRubyCharacter = function () {
+            return TranslationManager.skipPluginTrans(() => _processRC.apply(this, arguments));
+        };
+        Window_Base._jtKRD_RubyPatched = true;
+    }
+
+    //KRD_MZ_Ruby.js
+    //1.1.0
+    //MZ
+    //only retrans handled
+    //possible mismatch?
+    function patch_KRD_MZ_Ruby() {
+        if (
+            !PluginManager._scripts.includes('KRD_MZ_Ruby') ||
+            typeof KRD_RUBY === 'undefined' ||
+            Window_Base._jtKRD_MZ_RubyPatched
+        ) return;
+        const _drawR = Window_Base.prototype.drawRuby;
+        const _msgDrawR = Window_Message.prototype.drawRuby;
+        const _drawINI = Window_Base.prototype.drawItemNameIcon;
+        Window_Base.prototype.drawRuby = function () {
+            return TranslationManager.skipPluginTrans(() => _drawR.apply(this, arguments));
+        };
+        Window_Message.prototype.drawRuby = function () {
+            return TranslationManager.skipPluginTrans(() => _msgDrawR.apply(this, arguments));
+        };
+        Window_Base.prototype.drawItemNameIcon = function () {
+            return TranslationManager.skipPluginTrans(() => _drawINI.apply(this, arguments));
+        };
+        let measurement = null;
+        const _CEC = Window_Base.prototype.convertEscapeCharacters;
+        Window_Base.prototype.convertEscapeCharacters = function () {
+            const frame = measurement;
+            if (!frame || frame.window !== this) return _CEC.apply(this, arguments);
+            if (frame.hasConverted) {
+                if (frame.hasRuby) {
+                    return TranslationManager.skipPluginTrans(() => _CEC.apply(this, arguments));
+                }
+                return _CEC.apply(this, arguments);
+            }
+            frame.hasConverted = true;
+            const converted = _CEC.apply(this, arguments);
+            frame.hasRuby = KRD_RUBY.isRuby(converted);
+            return converted;
+        };
+        const _textSE = Window_Base.prototype.textSizeEx;
+        Window_Base.prototype.textSizeEx = function () {
+            const previous = measurement;
+            measurement = { window: this, hasConverted: false, hasRuby: false };
+            try { return _textSE.apply(this, arguments); }
+            finally { measurement = previous; }
+        };
+        Window_Base._jtKRD_MZ_RubyPatched = true;
+    }
+
+    //KRD_MZ_EnemyLevel.js
+    //2.0.0
+    //MZ
+    function patch_KRD_MZ_EnemyLevel() {
+        if (
+            !PluginManager._scripts.includes('KRD_MZ_EnemyLevel') ||
+            typeof Game_Enemy.prototype.nameLevel !== 'function' ||
+            Game_Enemy._jtKRD_MZ_EnemyLevelPatched
+        ) return;
+        const _nameL = Game_Enemy.prototype.nameLevel;
+        Game_Enemy.prototype.nameLevel = function () {
+            return TranslationManager.fetchRawData(() => _nameL.apply(this, arguments));
+        };
+        Game_Enemy._jtKRD_MZ_EnemyLevelPatched = true;
+    }
+
+    //KRD_MZ_Multilingual.js
+    //5.4.0
+    //MZ
+    //aborting dynamic structure when this plugin active(check patch_GameActorNameFields)
+    //guess not compatible w/ DynamicDatabase as well
+    function hasKRDMultiLang() {
+        return Utils.RPGMAKER_NAME === 'MZ' && typeof KRD_MULTILINGUAL !== 'undefined' && PluginManager._scripts.includes('KRD_MZ_Multilingual');
+    }
+
+    function patch_KRD_MZ_Multilingual() {
+        if (!hasKRDMultiLang()) return;
+        const params = PluginManager.parameters('KRD_MZ_Multilingual');
+        const globalName = params.globalName || '$dataUniques';
+        const useLangFile = params.USE_LANGF === 'true';
+        const languageMarkup = /(?:\\|\x1b)(?:LANG\[0\]|LANGF\[)/;
+        let translatingCommonData = 0;
+        let conversion = null;
+        const _translateCD = TranslationManager.translateCommonData;
+        TranslationManager.translateCommonData = function () {
+            translatingCommonData++;
+            try { return _translateCD.apply(this, arguments); }
+            finally { translatingCommonData--; }
+        };
+        const _translateDF = TranslationManager.translateDataField;
+        TranslationManager.translateDataField = function (target, property) {
+            if (translatingCommonData && target) {
+                const actorField = property === 'name' || property === 'nickname' || property === 'profile';
+                const databaseActor = actorField && $dataActors && $dataActors[target.id] === target;
+                if (databaseActor) return this.getRawData(target, property);
+                const databaseText = (property === 'name' || property === 'description') && [$dataItems, $dataSkills, $dataWeapons, $dataArmors, $dataEnemies].some(table => table && table[target.id] === target);
+                const terms = $dataSystem && $dataSystem.terms;
+                if (databaseText || (terms && target === terms.commands)) {
+                    const value = this.getRawData(target, property);
+                    if (typeof value === 'string' && languageMarkup.test(value)) return value;
+                }
+            }
+            return _translateDF.apply(this, arguments);
+        };
+        const _CEC = Window_Base.prototype.convertEscapeCharacters;
+        Window_Base.prototype.convertEscapeCharacters = function () {
+            const previous = conversion;
+            conversion = { file: null, translated: false };
+            try { return _CEC.apply(this, arguments); }
+            finally { conversion = previous; }
+        };
+        const _getFT = KRD_MULTILINGUAL.getFileText;
+        KRD_MULTILINGUAL.getFileText = function (text, escaped) {
+            const output = _getFT.apply(this, arguments);
+            if (!conversion || !useLangFile || typeof text !== 'string' ||
+                TranslationManager.isRawData() || TranslationManager._translationDisableDepth > 0 || TranslationManager._translatedSkipDepth > 0
+            ) {
+                return output;
+            }
+            const tag = escaped ? /^\x1bLANGF\[([\s\S]+?)\][\s\S]*?\x1bLANGFEND/ : /^\\LANGF\[([\s\S]+?)\][\s\S]*?\\LANGFEND/;
+            const match = tag.exec(text);
+            if (!match || match[0] !== text) return output;
+            const files = window[globalName];
+            const messages = files && files['msg_' + this.multilingual()];
+            const value = messages && messages[match[1]];
+            if (typeof value === 'string' && value.includes('\\n') && value.replace('\\n', '\n') === output) {
+                conversion.file = { original: value, normalized: output };
+            }
+            return output;
+        };
+        const _translate = TranslationManager.translate;
+        TranslationManager.translate = function (text, spaces, times, cache, mask) {
+            const frame = conversion;
+            const file = frame && frame.file;
+            if (!file || frame.translated || mask || text !== file.normalized || TranslationManager.isRawData() || TranslationManager._translationDisableDepth > 0 || TranslationManager._translatedSkipDepth > 0 || !TranslationManager._dict[file.original]) {
+                return _translate.apply(this, arguments);
+            }
+            frame.translated = true;
+            const translated = _translate.call(this, file.original, spaces, times, cache);
+            if (translated === file.original) return _translate.apply(this, arguments);
+            const result = translated.replace('\\n', '\n');
+            TranslationManager._translatedSet.add(result);
+            return result;
+        };
+        ['actorName', 'partyMemberName'].forEach(method => {
+            const ori = Window_Base.prototype[method];
+            Window_Base.prototype[method] = function () {
+                const name = ori.apply(this, arguments);
+                if (TranslationManager._CECDepth > 0 && !TranslationManager.isRawData() && TranslationManager._translationDisableDepth === 0) {
+                    return TranslationManager.translate(name);
+                }
+                return name;
+            };
+        });
+    }
+
+    //KRD_MZ_Save.js
+    //0.21.0
+    //MZ
+    function patch_KRD_MZ_Save() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            !PluginManager._scripts.includes('KRD_MZ_Save') ||
+            typeof DataManager.getMapName !== 'function' ||
+            typeof DataManager.getVersion !== 'function' ||
+            typeof Window_SavefileList.prototype.drawMainContents !== 'function' ||
+            Window_SavefileList._jtKRD_MZ_SavePatched
+        ) return;
+        const _getMN = DataManager.getMapName;
+        DataManager.getMapName = function () {
+            return TranslationManager.fetchRawData(() => _getMN.apply(this, arguments));
+        };
+        const _getV = DataManager.getVersion;
+        DataManager.getVersion = function () {
+            return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _getV.apply(this, arguments)));
+        };
+        const _create = Scene_Battle.prototype.create;
+        Scene_Battle.prototype.create = function () {
+            const result = _create.apply(this, arguments);
+            if (
+                $gameTemp && $dataMap && $gameTemp._mapName === TranslationManager.getTranslatedData($dataMap, 'displayName')
+            ) {
+                $gameTemp._mapName = TranslationManager.getRawData($dataMap, 'displayName');
+            }
+            return result;
+        };
+        let drawMainContentsDepth = 0;
+        const _drawMC = Window_SavefileList.prototype.drawMainContents;
+        Window_SavefileList.prototype.drawMainContents = function () {
+            drawMainContentsDepth++;
+            try { return _drawMC.apply(this, arguments); }
+            finally { drawMainContentsDepth--; }
+        };
+        const _CEC = Window_Base.prototype.convertEscapeCharacters;
+        Window_Base.prototype.convertEscapeCharacters = function () {
+            if (drawMainContentsDepth > 0 && this === Window_Base.prototype) {
+                return TranslationManager.fetchRawData(() => TranslationManager.disablePluginTrans(() => _CEC.apply(this, arguments)));
+            }
+            return _CEC.apply(this, arguments);
+        };
+        const _drawT = Window_SavefileList.prototype.drawTitle;
+        Window_SavefileList.prototype.drawTitle = function () {
+            return TranslationManager.fetchRawData(() => _drawT.apply(this, arguments));
+        };
+        Window_SavefileList._jtKRD_MZ_SavePatched = true;
+    }
+
     //#endregion
     //#region record only plugins
     //DestinationWindow.js
@@ -19357,6 +19580,35 @@
     //MZ
     //edge retrans
 
+    //KRD_UI_Portrait.js
+    //MV
+    //same old browser mode problem
+
+    //KRD_MZ_DoubleAutoSave.js
+    //1.5.0
+    //MZ
+    //edge retrans
+
+    //KRD_MZ_IconText.js
+    //2.0.1
+    //MZ
+    //\IT[16,字] in normal cec string
+
+    //KRD_MZ_Info.js
+    //2.2.0
+    //MZ
+    //possible retrans
+
+    //KRD_MZ_UI_DescInRect.js
+    //1.7.0
+    //MZ
+    //retrans ig
+
+    //KRD_MZ_VoiceOutput.js
+    //2.3.1
+    //MZ
+    //wats the usecase
+
     //#endregion
 
     //#region Plugin
@@ -19886,6 +20138,10 @@
         patch_EnemyAnalysisSkill();
         patch_EnemySpecialActionSwitch();
         patch_TPBCastTime();
+        patch_KRD_Ruby();
+        patch_KRD_MZ_Ruby();
+        patch_KRD_MZ_EnemyLevel();
+        patch_KRD_MZ_Save();
     };
     //#endregion
 
@@ -20049,6 +20305,7 @@
             patch_YEP_MessageCore();
             patch_VisuMZ_1_MessageCore();
             patch_ExtendEscapeCharacters();
+            patch_KRD_MZ_Multilingual();
             TranslationManager.translateCommonData();
             patchPlugin();
             DataManager._translationApplied = true;
