@@ -2,81 +2,81 @@
  * @plugindesc A plugin to translate RPG Maker game text using a JSON dictionary.
  * @author Justype
  * @upstream version 2.3.4 Comprehensive (Broader + Faster)
- * @patch ver 0.74.10.5 kuroudo119/くろうど plugins support
- *        ver 0.73.05.3 MihailJP MZ plugins primary support
- *        ver 0.72.10.0 napiiey/なぴぃ(NAPI) plugins support on hold
- *        ver 0.71.05.1 Douraku/道楽(ds) MV plugins primary support
- *        ver 0.70.05.1 bb-entertainment/BB_ENTER/ビービー(BB) MV plugins primary support
- *        ver 0.69.05.23 pota-gon/ポテトードラゴン MZ plugins primary support
- *        ver 0.68.10.10 tonbi/tonbijp/Tobishima-Factory/とんび﹫鳶嶋工房(TF) plugins primary support
- *        ver 0.67.05.1 Nao Endo/遠藤なお(NE) MZ plugins primary support
- *        ver 0.66.05.2 cursed_steven/ノロワレ(CSVN) MZ plugins primary support
- *        ver 0.65.05.1 maguros/maguros3 MZ plugins primary support
- *        ver 0.64.10.1 gere-gere/げれげれ(GR) plugins primary support
- *        ver 0.63.05.1 Artemis(ARTM) MZ plugins primary support
- *        ver 0.62.10.1 birdwind/kappi_bw/カッピ(Kpp) plugins primary support
- *        ver 0.61.10.6 soryu_rpmaker/蒼竜(SoR) plugins limited support
- *        ver 0.60.10.5 biud436(RS) plugins primary support
- *        ver 0.59.10.10 COBRA/KOBRA(CBR) plugins partial support
- *        ver 0.58.10.5 Thirop/シロップ(TRP) plugins limited support
- *        ver 0.57.10.1 Asyun3i9t/Hidetoshi Kawaguchi/えーしゅん/大海工房 plugins primary support
- *        ver 0.56.05.3 Tsumio/ツミオ/ブラウンチップ☆(Tsumio) MV plugins partial support
- *        ver 0.55.10.1 panda/werepanda.jp(PANDA) plugins primary support
- *        ver 0.54.10.7 kekee/ケケー/ケケーラボ(keke) plugins partial support
- *        ver 0.53.10.10 Awaya_Matana/あわやまたな(AWY) plugins partial support
- *        ver 0.52.10.3 knt1951/さすらいのトム plugins primary support
- *        ver 0.51.10.13 Souji Kenzaki/剣崎宗二(kz) plugins primary support
- *        ver 0.50.10.5 unagiootoro/unagi ootoro/うなぎおおとろ plugins primary support
- *        ver 0.49.10.1 Tsukimi/ツキミ plugins primary support
- *        ver 0.48.05.2 kuroame/くろあめ/くろあめ工房 MZ plugins primary support
- *        ver 0.47.10.1 Ahina/ユーザー/安比奈(AP) plugins primary support
- *        ver 0.46.10.2 misty/misty_rain/Anti-Belphetan/ミスティ/アンチベルフェタン(AB) plugins primary support
- *        ver 0.45.05.2 Suppon MV plugins primary support
- *        ver 0.44.05.1 AMAGAMI/ina-amagami/天神いな MV plugins primary support
- *        ver 0.43.05.2 Taku Aoi/Lunatlazur/あおいたく(Lunatlazur) MV plugins primary support
- *        ver 0.42.05.2 yamachan/Toshio Yamashita(RTK/RTK1) MV plugins support
- *        ver 0.41.10.5 HimeWorks/Hime(HIME) plugins primary support
- *        ver 0.40.05.3 hiz/ひず/ひち(Hz) MV plugins primary support
- *        ver 0.39.10.2 yakinori/焼きノリ/まったりツクール雑貨(YKNR) plugins support, disable when necessary
- *        ver 0.38.05.4 tyanosuke/茶の助/三軒茶屋（仮）(TYA) MV plugins primary support
- *        ver 0.37.05.2 riru/管理者：riru/ガラス細工の夢幻(riru) MV plugins primary support
- *        ver 0.36.10.2 villaA/村人Ａ(villaA) plugins limited support
- *        ver 0.35.10.5 Nekoma/こま/奏ねこま/おとぶきねこま(MPI) plugins primary support
- *        ver 0.34.10.8 Mokusei Penguin/木星ペンギン/ペンギンの寝床(MPP) plugins primary support
- *        ver 0.33.10.21 Sasuke KANNAZUKI/神無月サスケ plugins primary support
- *        ver 0.33.10.7 cirtus/シトラス(CTRS) plugins primary support
- *        ver 0.32.05.1 Nyatama/にゃたま(NYA) MV plugins primary support
- *        ver 0.31.05.2 Kamesoft/かめお(KMS) MV plugins primary support
- *        ver 0.30.10.2 Tsuno Ozumi/尾角 つの(Vitsuno) plugins primary support
- *        ver 0.29.05.1 kuina games/蔦森くいな MV plugins primary support
- *        ver 0.28.10.1 Torobo(trb) plugins limited support
- *        ver 0.27.10.1 TYPE74RX-T(RX_T) plugins primary support
- *        ver 0.26.10.5 Ayatam plugins limited support
- *        ver 0.25.05.1 gentlawk/BlueRedZone(BMSP) MV plugins primary support
- *        ver 0.24.05.1 Moooty/むーてぃ(MT) MV plugins primary support
- *        ver 0.23.05.5 Yami Engine Delta/Dr.Yami(YED) MV plugins primary support
- *        ver 0.22.05.2 Sabakan03/さば缶(Saba) MV plugins primary support
- *        ver 0.21.05.5 Mr.H/イロスマRPG製作委員会(IRPP) MV plugins primary support
- *        ver 0.20.10.2 mattuup/まっつＵＰ(MAT) plugins primary support
- *        ver 0.19.05.24 Yana/yanatsuki_/やな MV plugins support
- *        ver 0.18.05.1 krmbn0576/くらむぼん plugins primary support
- *        ver 0.17.10.14 SomeRanDev/SumRndmDde(SRD) plugins primary support
- *        ver 0.16.10.2 kido plugins support
- *        ver 0.15.10.24 Takeshi Sunagawa/newrpg/砂川赳(NRP) plugins primary support
- *        ver 0.14.10.3 Estriole(EST) plugins primary support
- *        ver 0.13.10.6 Galv plugins primary support
- *        ver 0.12.05.10 VisuStella MZ plugins limited support
- *        ver 0.11.10.6 Lulu's Church/ルルの教会(LL) plugins primary support
- *        ver 0.10.05.8 NUUN plugins essential support, paywalled instances omitted
- *        ver 0.9.10.5 Torigoya/鳥小屋プラグイン置き場/Ruたん(Torigoya) plugins primary support
- *        ver 0.8.10.14 DarkPlasma plugins primary support
- *        ver 0.7.05.32 futokoro/フトコロ(FTKR) MV plugins support
- *        ver 0.6.05.17 YEP MV plugins support
- *        ver 0.5.05.5 tomoaky(TM) MV plugins support
- *        ver 0.4.10.11 MOG plugins primary support
- *        ver 0.3.10.2 mankindGames/マンカインド(MKR) plugins primary support
- *        ver 0.2.10.5 munokura(MNKR) plugins primary support
- *        ver 0.1.10.1 triacontane/トリアコンタン plugins primary support
+ * @patch ver 0.74.10.5     kuroudo119/くろうど plugins support
+ *        ver 0.73.05.3     MihailJP MZ plugins primary support
+ *        ver 0.72.10.0     napiiey/なぴぃ(NAPI) plugins support on hold
+ *        ver 0.71.05.1     Douraku/道楽(ds) MV plugins primary support
+ *        ver 0.70.05.1     bb-entertainment/BB_ENTER/ビービー(BB) MV plugins primary support
+ *        ver 0.69.05.23    pota-gon/ポテトードラゴン MZ plugins primary support
+ *        ver 0.68.10.10    tonbi/tonbijp/Tobishima-Factory/とんび﹫鳶嶋工房(TF) plugins primary support
+ *        ver 0.67.05.1     Nao Endo/遠藤なお(NE) MZ plugins primary support
+ *        ver 0.66.05.2     cursed_steven/ノロワレ(CSVN) MZ plugins primary support
+ *        ver 0.65.05.1     maguros/maguros3 MZ plugins primary support
+ *        ver 0.64.10.1     gere-gere/げれげれ(GR) plugins primary support
+ *        ver 0.63.05.1     Artemis(ARTM) MZ plugins primary support
+ *        ver 0.62.10.1     birdwind/kappi_bw/カッピ(Kpp) plugins primary support
+ *        ver 0.61.10.6     soryu_rpmaker/蒼竜(SoR) plugins limited support
+ *        ver 0.60.10.5     biud436(RS) plugins primary support
+ *        ver 0.59.10.10    COBRA/KOBRA(CBR) plugins partial support
+ *        ver 0.58.10.5     Thirop/シロップ(TRP) plugins limited support
+ *        ver 0.57.10.1     Asyun3i9t/Hidetoshi Kawaguchi/えーしゅん/大海工房 plugins primary support
+ *        ver 0.56.05.3     Tsumio/ツミオ/ブラウンチップ☆(Tsumio) MV plugins partial support
+ *        ver 0.55.10.1     panda/werepanda.jp(PANDA) plugins primary support
+ *        ver 0.54.10.7     kekee/ケケー/ケケーラボ(keke) plugins partial support
+ *        ver 0.53.10.10    Awaya_Matana/あわやまたな(AWY) plugins partial support
+ *        ver 0.52.10.3     knt1951/さすらいのトム plugins primary support
+ *        ver 0.51.10.13    Souji Kenzaki/剣崎宗二(kz) plugins primary support
+ *        ver 0.50.10.5     unagiootoro/unagi ootoro/うなぎおおとろ plugins primary support
+ *        ver 0.49.10.1     sukimi/ツキミ plugins primary support
+ *        ver 0.48.05.2     kuroame/くろあめ/くろあめ工房 MZ plugins primary support
+ *        ver 0.47.10.1     Ahina/ユーザー/安比奈(AP) plugins primary support
+ *        ver 0.46.10.2     misty/misty_rain/Anti-Belphetan/ミスティ/アンチベルフェタン(AB) plugins primary support
+ *        ver 0.45.05.2     Suppon MV plugins primary support
+ *        ver 0.44.05.1     AMAGAMI/ina-amagami/天神いな MV plugins primary support
+ *        ver 0.43.05.2     Taku Aoi/Lunatlazur/あおいたく(Lunatlazur) MV plugins primary support
+ *        ver 0.42.05.2     yamachan/Toshio Yamashita(RTK/RTK1) MV plugins support
+ *        ver 0.41.10.5     HimeWorks/Hime(HIME) plugins primary support
+ *        ver 0.40.05.3     hiz/ひず/ひち(Hz) MV plugins primary support
+ *        ver 0.39.10.2     yakinori/焼きノリ/まったりツクール雑貨(YKNR) plugins support, disable when necessary
+ *        ver 0.38.05.4     tyanosuke/茶の助/三軒茶屋（仮）(TYA) MV plugins primary support
+ *        ver 0.37.05.2     riru/管理者：riru/ガラス細工の夢幻(riru) MV plugins primary support
+ *        ver 0.36.10.2     villaA/村人Ａ(villaA) plugins limited support
+ *        ver 0.35.10.5     Nekoma/こま/奏ねこま/おとぶきねこま(MPI) plugins primary support
+ *        ver 0.34.10.8     Mokusei Penguin/木星ペンギン/ペンギンの寝床(MPP) plugins primary support
+ *        ver 0.33.10.21    Sasuke KANNAZUKI/神無月サスケ plugins primary support
+ *        ver 0.33.10.7     cirtus/シトラス(CTRS) plugins primary support
+ *        ver 0.32.05.1     Nyatama/にゃたま(NYA) MV plugins primary support
+ *        ver 0.31.05.2     Kamesoft/かめお(KMS) MV plugins primary support
+ *        ver 0.30.10.2     Tsuno Ozumi/尾角 つの(Vitsuno) plugins primary support
+ *        ver 0.29.05.1     kuina games/蔦森くいな MV plugins primary support
+ *        ver 0.28.10.1     Torobo(trb) plugins limited support
+ *        ver 0.27.10.1     TYPE74RX-T(RX_T) plugins primary support
+ *        ver 0.26.10.5     Ayatam plugins limited support
+ *        ver 0.25.05.1     gentlawk/BlueRedZone(BMSP) MV plugins primary support
+ *        ver 0.24.05.1     Moooty/むーてぃ(MT) MV plugins primary support
+ *        ver 0.23.05.5     Yami Engine Delta/Dr.Yami(YED) MV plugins primary support
+ *        ver 0.22.05.2     Sabakan03/さば缶(Saba) MV plugins primary support
+ *        ver 0.21.05.5     Mr.H/イロスマRPG製作委員会(IRPP) MV plugins primary support
+ *        ver 0.20.10.2     mattuup/まっつＵＰ(MAT) plugins primary support
+ *        ver 0.19.05.24    Yana/yanatsuki_/やな MV plugins support
+ *        ver 0.18.05.1     krmbn0576/くらむぼん plugins primary support
+ *        ver 0.17.10.14    SomeRanDev/SumRndmDde(SRD) plugins primary support
+ *        ver 0.16.10.2     kido plugins support
+ *        ver 0.15.10.24    Takeshi Sunagawa/newrpg/砂川赳(NRP) plugins primary support
+ *        ver 0.14.10.3     Estriole(EST) plugins primary support
+ *        ver 0.13.10.6     Galv plugins primary support
+ *        ver 0.12.05.10    VisuStella(VisuMZ) MZ plugins limited support
+ *        ver 0.11.10.6     Lulu's Church/ルルの教会(LL) plugins primary support
+ *        ver 0.10.05.8     NUUN plugins essential support, paywalled instances omitted
+ *        ver 0.9.10.5      Torigoya/鳥小屋プラグイン置き場/Ruたん(Torigoya) plugins primary support
+ *        ver 0.8.10.14     DarkPlasma plugins primary support
+ *        ver 0.7.05.32     futokoro/フトコロ(FTKR) MV plugins support
+ *        ver 0.6.05.17     YEP MV plugins support
+ *        ver 0.5.05.5      tomoaky(TM) MV plugins support
+ *        ver 0.4.10.11     MOG plugins primary support
+ *        ver 0.3.10.2      mankindGames/マンカインド(MKR) plugins primary support
+ *        ver 0.2.10.5      munokura(MNKR) plugins primary support
+ *        ver 0.1.10.1      triacontane/トリアコンタン plugins primary support
  * @memo    1. Game_Message.newPage rarely used, discard.
  *          2. WishListForFusionItem n NotifyWishList from DarkPlasma may need rework after Torigoya patch.
  *          3. Window_Command.prototype.addCommand trans disabled, old patches review needed.
@@ -92,7 +92,18 @@
  *  Yuki Katsura/kryptos_nv/inazumasoft:Shick; 木下英一/kinoei; CACAO/cacao_soft(CAO);
  *  Shitsudo Kei/湿度ケイ; Toru Higuruma/ToruHiguruma/neofuji; drowsepost/canotun(DP);
  *  nz_prism; RYBA/熱帯魚;
- *
+ * @limited support list(mostly paywalled)
+ *  YEP         259/0   full collection
+ *  ahina       1/18    forum post
+ *  Ayatam      8/6     free booth entry only
+ *  cobra       8/35    CBR_changeSkill.js/CBR_eroStatus_pro.js/CBR_statusEvents_light.js missing
+ *  Nao Endo    0/6     not really an author publishing plugins regularly
+ *  NUUN        -/-     free repo entry only
+ *  soryu       1/25    register wall on broken site
+ *  thirop      32/39   repo plus collected
+ *  villaA      19/63   free entry iirc
+ *  VisuStella  0/50    demo plus collected
+ * 
  * @help
  * This plugin loads a 'translations.json' file from the 'www' folder and uses it to translate various text strings in the game.
  *
@@ -4232,7 +4243,6 @@
     //EventReSpawn.js
     //1.12.5
     //MV
-    //MZ discarding
     function patch_EventReSpawn() {
         if (Utils.RPGMAKER_NAME !== 'MV') return;
         const interpreter = Game_Interpreter.prototype;
@@ -4273,6 +4283,36 @@
         }
 
         interpreter._jtEventReSpawnPatched = true;
+    }
+
+    //EventReSpawn.js
+    //1.3.4
+    //MZ
+    function patch_EventReSpawnMZ() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            !PluginManager._scripts.includes('EventReSpawn') ||
+            typeof PluginManagerEx === 'undefined' ||
+            typeof PluginManagerEx.createCommandArgs !== 'function' ||
+            typeof Game_Interpreter.prototype.getEventIdForEventReSpawn !== 'function' ||
+            PluginManagerEx._jtEventReSpawnMZPatched
+        ) return;
+        const commandKeys = new Set(['EventReSpawn:MAKE', 'EventReSpawn:MAKE_RANDOM']);
+        const _createCA = PluginManagerEx.createCommandArgs;
+        PluginManagerEx.createCommandArgs = function (args, commandKey) {
+            if (!commandKeys.has(commandKey)) return _createCA.apply(this, arguments);
+            const convertedArgs = TranslationManager.fetchRawData(() => _createCA.apply(this, arguments));
+            const _idDesc = Object.getOwnPropertyDescriptor(convertedArgs, 'id');
+            if (_idDesc && _idDesc.configurable && typeof _idDesc.get === 'function') {
+                const _get = _idDesc.get;
+                _idDesc.get = function () {
+                    return TranslationManager.fetchRawData(() => _get.call(this));
+                };
+                Object.defineProperty(convertedArgs, 'id', _idDesc);
+            }
+            return convertedArgs;
+        };
+        PluginManagerEx._jtEventReSpawnMZPatched = true;
     }
 
     //RetryBattle.js
@@ -5249,6 +5289,7 @@
     //MV
     //1.4.0
     //MZ
+    //trans missing in \SV[...] ig
     function patch_TemplateEvent() {
         if (typeof Game_Event.prototype.generateTemplateId !== 'function' ||
             typeof Game_Event.prototype.execConditionScriptForSelfVariable !== 'function' ||
@@ -11812,6 +11853,7 @@
     //MaterialBase.js
     //1.01
     //MZ
+    //not sure hows its id defined in \mi[aaa] n \ma[bbb]
     function patch_MaterialBase() {
         if (
             Utils.RPGMAKER_NAME !== 'MZ' ||
@@ -14126,6 +14168,30 @@
             return _callUH.apply(this, arguments);
         };
         Window_SavefileList._jtAltSaveScreenPatched = true;
+    }
+
+    //AltSaveScreen.js
+    //MZ
+    //vanilla plugin
+    function patch_AltSaveScreenMZ() {
+        if (
+            Utils.RPGMAKER_NAME !== 'MZ' ||
+            !PluginManager._scripts.includes('AltSaveScreen') ||
+            Window_SavefileList._jtAltSaveScreenMZPatched
+        ) return;
+        const _create = Scene_File.prototype.create;
+        Scene_File.prototype.create = function () {
+            const result = _create.apply(this, arguments);
+            const statusWindow = this._listWindow && this._listWindow.mzkp_statusWindow;
+            if (!statusWindow) return result;
+            const _drawT = statusWindow.drawTitle;
+            statusWindow.drawTitle = function (savefileId, x, y) {
+                if (savefileId === 0) return _drawT.apply(this, arguments);
+                return TranslationManager.skipPluginTrans(() => _drawT.apply(this, arguments));
+            };
+            return result;
+        };
+        Window_SavefileList._jtAltSaveScreenMZPatched = true;
     }
 
     //BindVariableDisplay.js
@@ -19716,6 +19782,7 @@
         patch_FacePicture();
         patch_TkoolMV_PluginCommandBook();
         patch_EventReSpawn();
+        patch_EventReSpawnMZ();
         patch_RetryBattle();
         patch_NobleMushroom();
         patch_GameStartEval();
@@ -19981,6 +20048,7 @@
         patch_111_InputForm();
         patch_111_InputFormMZ();
         patch_AltSaveScreen();
+        patch_AltSaveScreenMZ();
         patch_BindVariableDisplay();
         patch_EnemyCallsAllyMV();
         patch_HideShadowOnMap();
@@ -20317,6 +20385,44 @@
     //#endregion
 
     //#region Patches
+
+    //numerous vanilla retrans
+    const _Window_Status_drawExpInfo = Window_Status.prototype.drawExpInfo;
+    Window_Status.prototype.drawExpInfo = function () {
+        return TranslationManager.skipPluginTrans(() => _Window_Status_drawExpInfo.apply(this, arguments));
+    };
+    const _Window_BattleEnemy_drawItem = Window_BattleEnemy.prototype.drawItem;
+    Window_BattleEnemy.prototype.drawItem = function () {
+        return TranslationManager.skipPluginTrans(() => _Window_BattleEnemy_drawItem.apply(this, arguments));
+    };
+
+    //save file related vanilla logic
+    if (Utils.RPGMAKER_NAME === 'MV') {
+        const _DataManager_makeSavefileInfo = DataManager.makeSavefileInfo;
+        DataManager.makeSavefileInfo = function () {
+            const info = _DataManager_makeSavefileInfo.apply(this, arguments);
+            if (info && $dataSystem && !StorageManager.isLocalMode()) {
+                info.title = TranslationManager.getRawData($dataSystem, 'gameTitle');
+            }
+            return info;
+        };
+        //browser mode thingy
+        const _DataManager_isThisGameFile = DataManager.isThisGameFile;
+        DataManager.isThisGameFile = function () {
+            return TranslationManager.fetchRawData(() => _DataManager_isThisGameFile.apply(this, arguments));
+        };
+        const _Window_SavefileList_drawFileId = Window_SavefileList.prototype.drawFileId;
+        Window_SavefileList.prototype.drawFileId = function () {
+            return TranslationManager.skipPluginTrans(() => _Window_SavefileList_drawFileId.apply(this, arguments));
+        };
+    }
+    else {
+        const _Window_SavefileList_drawTitle = Window_SavefileList.prototype.drawTitle;
+        Window_SavefileList.prototype.drawTitle = function (savefileId) {
+            if (savefileId === 0) return _Window_SavefileList_drawTitle.apply(this, arguments);
+            return TranslationManager.skipPluginTrans(() => _Window_SavefileList_drawTitle.apply(this, arguments));
+        };
+    }
 
     const _cmd111 = Game_Interpreter.prototype.command111;
     Game_Interpreter.prototype.command111 = function (params) {
